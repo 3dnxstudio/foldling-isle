@@ -2,18 +2,18 @@
 import * as T from 'three';
 import { alea } from './terrain.js';
 import { decoupe, forme, poser, coller, matiere, temps } from './papier.js';
-import { petales, nuee, oiseau } from './modeles.js';
+import { petales, nuee, oiseau, rameau } from './modeles.js';
 
 export const PALETTES = [
   { // printemps : petit matin d'eau et de feuilles
     cadres: ['#123a5e', '#155a78', '#17808c', '#35a698', '#7cc7a4', '#b9dfb0', '#e3f0c4'],
-    fond: '#fff6d6', soleil: '#ffffff', nuages: ['#cfe6ea', '#ffffff'],
-    ciel: '#fbfdf8', terre: '#bcd3cf', cle: '#fff2d2', ombre: '#8cc2c0', rideau: '#ff5f8f',
+    fond: '#fff6d6', nuages: ['#cfe6ea', '#ffffff'],
+    ciel: '#fbfdf8', terre: '#bcd3cf', cle: '#fff2d2', ombre: '#8cc2c0', rideau: '#ff5f8f', monts: ['#d3ead9', '#a9d8c4', '#74bfae', '#459f98'], astre: ['#ffe9a3', '#fff6d2', '#ffffff'], rayon: '#fff3c4',
   },
   { // été : fournaise de fin d'après-midi
     cadres: ['#7c1f50', '#a82a55', '#cf3a52', '#f0563f', '#ff7d4d', '#ffa65c', '#ffcb73'],
-    fond: '#fff0b0', soleil: '#ffffff', nuages: ['#ffd9cf', '#ffffff'],
-    ciel: '#fff4e6', terre: '#d79ab8', cle: '#fff0d6', ombre: '#c46a86', rideau: '#cf3a52',
+    fond: '#fff0b0', nuages: ['#ffd9cf', '#ffffff'],
+    ciel: '#fff4e6', terre: '#d79ab8', cle: '#fff0d6', ombre: '#c46a86', rideau: '#cf3a52', monts: ['#ffcf9a', '#ffab7a', '#f5806a', '#d95a66'], astre: ['#ffb14a', '#ffd66b', '#fff4c9'], rayon: '#ffdf9a',
   },
 ];
 const E = 17; // demi-étendue des cadres, au centre de chacun
@@ -38,9 +38,17 @@ export class Theatre extends T.Group {
     this.nuages = [];
     this.saison = 0;
     this.fond = new T.Mesh(new T.PlaneGeometry(90, 70), carton({ vertexColors: false }));
-    this.fond.position.z = -12;
-    this.soleil = new T.Mesh(decoupe(petales(24, 3.1, 0.35), '#ffffff', 0.08), matiere());
+    this.fond.position.z = -12.4;
+    // Soleil en trois rosaces superposées, qui tournent en sens contraires.
+    this.soleil = new T.Group();
+    [[30, 2.9, 0.75], [24, 2.5, 0.32], [18, 1.95, 0.14]].forEach(([n, a, b], i) => {
+      const m = new T.Mesh(decoupe(petales(n, a, b), '#ffffff', 0.07), matiere());
+      m.position.z = i * 0.16;
+      this.soleil.add(m);
+    });
+    this.monts = [];
     this.add(this.fond, this.soleil);
+    this.#rayons();
     this.#rideau();
   }
 
@@ -73,7 +81,21 @@ export class Theatre extends T.Group {
       trou(p);
       s.holes.push(p);
       const m = carton({ map: precedent && this.#ombre(precedent) });
-      const o = new T.Mesh(decoupe(s, '#ffffff', 0.09, 7), m);
+      const feuillage = [decoupe(s, '#ffffff', 0.09, 7)];
+      if (i < 6) {
+        pts.forEach(([x, y], j) => {
+          const bas = y < 0 ? 1 : 0.62, nb = y < -h * 0.4 ? 2 : 1;
+          for (let k = 0; k < nb; k++) {
+            const t = h * (0.115 + g() * 0.1) * bas * (portrait ? (Math.abs(y) < h * 0.5 ? 0.45 : 0.72) : 1), a = Math.atan2(-y, -x) - Math.PI / 2 + (g() - 0.5) * 1.3 + (k ? 0.5 : 0);
+            const c = new T.Color().setScalar(1.05 + g() * 0.28), c2 = c.clone().multiplyScalar(0.86);
+            const f = rameau(5 + ((g() * 3) | 0), 1.5, 0.62, j + i * 40, c, c2);
+            feuillage.push(poser(f, [x * 1.03, y * 1.03, 0.06 + k * 0.05], [0, 0, a], t));
+          }
+        });
+      }
+      const geo = coller(feuillage), P = geo.attributes.position, UV = geo.attributes.uv;
+      for (let k = 0; k < P.count; k++) UV.setXY(k, P.getX(k), P.getY(k)); // même repère que l'ombre peinte
+      const o = new T.Mesh(geo, m);
       o.position.set(0, yc, z);
       this.add(o);
       precedent = { trou, h, l, yc };
@@ -87,7 +109,9 @@ export class Theatre extends T.Group {
     this.fond.geometry.attributes.uv.array.forEach((v, i, a) => { a[i] = (v - 0.5) * 2 * E; });
     this.fond.position.y = this.ombreFond.yc - 0.4;
     const tz = (-11.4 - camera.position.z) / dir.z;
-    this.soleil.position.set(portrait ? 0.3 : 1.1, camera.position.y + dir.y * tz + (portrait ? 1.1 : 1.5), -11.4);
+    this.soleil.position.set(portrait ? 0.3 : 1.1, camera.position.y + dir.y * tz + (portrait ? 2.6 : 2.3), -11.8);
+    this.lumieres.position.set(portrait ? -1.6 : -3.4, this.soleil.position.y * 0.4 + (portrait ? 5.4 : 4.4), 0);
+    this.#montagnes(this.ombreFond);
     this.#suspendre(portrait);
     this.habiller(this.saison);
   }
@@ -119,6 +143,71 @@ export class Theatre extends T.Group {
     t.repeat.set(1 / (2 * E), 1 / (2 * E));
     t.offset.set(0.5, 0.5);
     return t;
+  }
+
+  // Quatre crêtes de papier, les plus lointaines plus pâles, avec de petits sapins.
+  #montagnes({ h, l, yc }) {
+    this.monts.forEach((m) => { this.remove(m); m.geometry.dispose(); m.material.dispose(); });
+    this.monts = [0, 1, 2, 3].map((i) => {
+      const g = alea(80 + i), L = l * 1.25, n = 26, s = new T.Shape(), ph = g() * 9, cr = [];
+      const base = -h * (0.02 + i * 0.13);
+      for (let k = 0; k <= n; k++) {
+        const u = (k / n) * 2 - 1;
+        const y = base + h * (0.17 - i * 0.02) * (Math.sin(u * (3.4 + i) + ph) * 0.6 + Math.sin(u * 8.3 + ph * 2) * 0.28 + Math.abs(u) * 0.9);
+        cr.push([u * L, i < 2 ? y + (k % 2) * h * 0.075 * (0.4 + g()) : y]);
+      }
+      s.moveTo(-L, -h * 1.6);
+      cr.forEach(([x, y], k) => {
+        if (i < 2 || !k) s.lineTo(x, y);
+        else s.quadraticCurveTo((x + cr[k - 1][0]) / 2, Math.max(y, cr[k - 1][1]) + h * 0.03, x, y);
+      });
+      s.lineTo(L, -h * 1.6);
+      const p = [decoupe(s, '#ffffff', 0.06, 4)];
+      if (i > 1) for (let k = 0; k < 34; k++) {
+        const q = g() * n, a = Math.min(n - 1, q | 0), f = q - a, t = h * (0.035 + g() * 0.045);
+        const x = cr[a][0] * (1 - f) + cr[a + 1][0] * f, y = cr[a][1] * (1 - f) + cr[a + 1][1] * f;
+        const c = new T.Color().setScalar(0.86 + g() * 0.1);
+        for (let e = 0; e < 3; e++) p.push(poser(decoupe(forme([[-0.5 + e * 0.12, 0], [0.5 - e * 0.12, 0], [0, 0.95]]), c, 0.03, 1), [x, y + e * 0.5 * t, 0.05 + e * 0.01], [0, 0, 0], t));
+      }
+      const m = new T.Mesh(coller(p), matiere());
+      m.position.set(0, yc, -11.2 + i * 0.75);
+      m.receiveShadow = true;
+      this.add(m);
+      return m;
+    });
+  }
+
+  // Faisceaux de lumière et poussières de papier qui flottent dedans.
+  #rayons() {
+    const c = document.createElement('canvas');
+    c.width = c.height = 128;
+    const x = c.getContext('2d'), im = x.createImageData(128, 128);
+    for (let j = 0; j < 128; j++) for (let i = 0; i < 128; i++) {
+      const v = j / 127, u = Math.abs(i / 127 - 0.5) * 2 / (0.35 + v * 0.65);
+      im.data.set([255, 255, 255, 255 * Math.max(0, 1 - u * u) ** 1.5 * Math.min(1, v * 5) * (1 - v) ** 1.3], (j * 128 + i) * 4);
+    }
+    x.putImageData(im, 0, 0);
+    const t = new T.CanvasTexture(c);
+    this.lumieres = new T.Group();
+    this.faisceaux = [[-0.9, 1.5, 0.5], [0.5, 2.3, 0.62], [2.1, 1.2, 0.74], [3.2, 1.9, 0.86]].map(([px, l, a], i) => {
+      const m = new T.Mesh(new T.PlaneGeometry(l, 12).translate(0, -6, 0), new T.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, blending: T.AdditiveBlending, opacity: 0.2 }));
+      m.position.set(px, 0, -2.6 + i * 1.3);
+      m.rotation.z = a * 0.75;
+      this.lumieres.add(m);
+      return m;
+    });
+    const r = document.createElement('canvas');
+    r.width = r.height = 32;
+    const y = r.getContext('2d'), d = y.createRadialGradient(16, 16, 2, 16, 16, 15);
+    d.addColorStop(0, '#fff');
+    d.addColorStop(1, '#fff0');
+    y.fillStyle = d;
+    y.fillRect(0, 0, 32, 32);
+    const g = alea(4), n = 90, p = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) p.set([(g() - 0.5) * 11, (g() - 0.35) * 7, (g() - 0.5) * 8], i * 3);
+    this.poussieres = new T.Points(new T.BufferGeometry().setAttribute('position', new T.BufferAttribute(p, 3)),
+      new T.PointsMaterial({ map: new T.CanvasTexture(r), size: 0.07, transparent: true, depthWrite: false, blending: T.AdditiveBlending, opacity: 0.75 }));
+    this.add(this.lumieres, this.poussieres);
   }
 
   #suspendre(portrait) {
@@ -195,14 +284,20 @@ export class Theatre extends T.Group {
     });
     teinteOmbre.value.set(p.ombre);
     this.fond.material.color.set(p.fond);
-    this.soleil.material.color.set(p.soleil);
+    this.soleil.children.forEach((m, k) => m.material.color.set(p.astre[k]));
+    this.monts.forEach((m, k) => m.material.color.set(p.monts[k]));
+    this.faisceaux.forEach((m) => m.material.color.set(p.rayon));
+    this.poussieres.material.color.set(p.rayon);
     this.nuages.forEach((n) => n.children.forEach((m) => { if (m.userData.nuage !== undefined) m.material.color.set(p.nuages[m.userData.nuage]); }));
     this.pans.forEach((r) => r.material.color.set(p.rideau));
   }
 
   avancer() {
     const t = temps.value;
-    this.soleil.rotation.z = t * 0.05;
+    this.soleil.children.forEach((m, i) => { m.rotation.z = t * [0.05, -0.035, 0.02][i]; });
+    this.faisceaux.forEach((m, i) => { m.material.opacity = 0.17 + 0.07 * Math.sin(t * 0.5 + i * 2.1); });
+    this.poussieres.position.set(Math.sin(t * 0.11) * 0.6, Math.sin(t * 0.17) * 0.4, 0);
+    this.poussieres.rotation.y = t * 0.02;
     this.nuages.forEach((n, i) => {
       n.position.x = n.userData.x + Math.sin(t * 0.23 + i * 2) * 0.16;
       n.rotation.z = Math.sin(t * 0.7 + i * 1.7) * 0.025;

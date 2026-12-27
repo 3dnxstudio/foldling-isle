@@ -1,8 +1,8 @@
 // L'île : feuilles empilées, d'abord en carton gris, puis colorées là où la vie pousse.
 import * as T from 'three';
 import { NIVEAUX, PLACES, MARCHE, RUISSEAU, rayon, sol, alea } from './terrain.js';
-import { decoupe, coller, matiere, temps, Feuillage } from './papier.js';
-import { VARIANTES } from './modeles.js';
+import { decoupe, coller, poser, matiere, temps, Feuillage } from './papier.js';
+import { VARIANTES, rameau } from './modeles.js';
 
 const TEINTES = ['#0c8f86', '#17a58d', '#45bb84', '#8fcf6c', '#cfe05a', '#f7e76a', '#fff3a0', '#fff9cf', '#ffffff', '#ffffff'];
 const ROCHE = ['#1c4f9c', '#20418a', '#2b3479', '#3a2a6b', '#4c2360', '#631f58', '#7c1f50', '#96244a'];
@@ -60,7 +60,7 @@ export class Ile extends T.Group {
 
   #papiers() {
     const plat = (pts, c, y, d) =>
-      decoupe(new T.Shape(pts.map(([a, b]) => new T.Vector2(a, -b))), c, d).rotateX(-Math.PI / 2).translate(0, y - d, 0);
+      decoupe(new T.Shape(pts.map(([a, b]) => new T.Vector2(a, -b))), c, d, 5, 0.26).rotateX(-Math.PI / 2).translate(0, y - d, 0);
     const feuilles = NIVEAUX.map(({ pts, y }, k) => plat(pts, TEINTES[k], y, MARCHE * 0.55));
     const g = alea(11);
     ROCHE.forEach((c, k) => {
@@ -71,6 +71,12 @@ export class Ile extends T.Group {
       }
       feuilles.push(plat(p, c, -0.13 - k * 0.27, 0.1));
     });
+    // Lianes accrochées sous le bord : grises comme le carton, puis vertes avec la vie.
+    for (let i = 0; i < 26; i++) {
+      const a = (i / 26) * Math.PI * 2 + g() * 0.15, r = rayon(a) * (0.86 + g() * 0.1), l = 0.45 + g() * 0.95;
+      feuilles.push(poser(rameau(4 + Math.round(l * 4), l, 0.17, i, i % 3 ? '#1f9d86' : '#7cc95f', i % 3 ? '#0c7f78' : '#3fae78'),
+        [Math.cos(a) * r, -0.05, Math.sin(a) * r], [Math.PI, Math.PI / 2 - a + (g() - 0.5), 0]));
+    }
     const m = matiere();
     const u = { uMasque: { value: this.tMasque }, uFixe: { value: this.#ombresFixes() }, uPlein: this.plein };
     m.onBeforeCompile = (s) => {
@@ -87,6 +93,15 @@ export class Ile extends T.Group {
           float r=mq.r+uPlein+fibre*.16;
           float lum=dot(diffuseColor.rgb,vec3(.3,.5,.2));
           vec3 carton=mix(vec3(.30,.28,.37),vec3(.72,.69,.76),clamp(lum*1.3,0.,1.));
+          // Papier imprimé : pois, croisillons ou rayures selon l'étage.
+          float et=floor((vIle.y+.01)/.17), sorte=mod(et,3.);
+          vec2 pg=vIle.xz*mat2(.8,.6,-.6,.8)/.2; pg.x+=.5*mod(floor(pg.y),2.); vec2 pc=fract(pg)-.5;
+          float motif=sorte<.5?1.-smoothstep(.11,.15,length(pc)):sorte<1.5?1.-smoothstep(.035,.065,min(abs(pc.x),abs(pc.y))+step(.2,max(abs(pc.x),abs(pc.y)))):1.-smoothstep(.07,.11,abs(fract(pg.y*.9)-.5));
+          diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*1.12+.055,motif*vHaut*step(-.12,vIle.y)*.85);
+          // Carton ondulé visible sur la tranche tant que l'île dort.
+          float cote=(1.-vHaut)*step(-.12,vIle.y), hh=fract((vIle.y+.0935)/.17)/.55;
+          float onde=abs(hh-.5-.3*sin(atan(vIle.z,vIle.x)*150.*length(vIle.xz)/3.));
+          carton=mix(carton,carton*vec3(.52,.47,.55),cote*smoothstep(.10,.2,onde)*step(.12,hh)*step(hh,.88));
           float vivant=smoothstep(.30,.33,r), lisere=smoothstep(.22,.24,r)-vivant;
           diffuseColor.rgb=mix(carton,diffuseColor.rgb,vivant);
           diffuseColor.rgb=mix(diffuseColor.rgb,vec3(1.,.97,.88),max(lisere,0.)*vHaut);
@@ -143,7 +158,9 @@ export class Ile extends T.Group {
           float a=step(abs(vUv.x-.70-.05*sin(l*3.)),.11)*step(fract(l*.55-uTemps*.45),.72);
           float b=step(abs(vUv.x-.30-.05*sin(l*4.+1.)),.055)*step(fract(l*.8-uTemps*.62),.6);
           diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.27,.63,1.),a);
-          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(1.),b);`);
+          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(1.),b);
+          float ecl=step(.93,fract(sin(dot(floor(vec2(vUv.x*7.,l*16.)),vec2(12.99,78.2))+floor(uTemps*3.))*43758.5));
+          diffuseColor.rgb+=ecl*.6*step(length(vec2(fract(vUv.x*7.)-.5,(fract(l*16.)-.5)*1.4)),.3);`);
     };
     const o = new T.Mesh(g, m);
     o.receiveShadow = true;

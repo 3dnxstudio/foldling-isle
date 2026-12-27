@@ -1,7 +1,10 @@
 // Patrons de papier : chaque modèle renvoie une géométrie prête à être plantée.
 import { Shape } from 'three';
 import { alea } from './terrain.js';
-import { decoupe, forme, poser, plier, coller } from './papier.js';
+import { decoupe as couper, forme, poser, plier, coller } from './papier.js';
+
+// Sur un petit objet, une tranche trop claire ternit la couleur.
+const decoupe = (s, c, d, k) => couper(s, c, d, k, 0.2);
 
 export function petales(n, a, b, finesse = 8) {
   const s = new Shape(), N = n * finesse;
@@ -84,4 +87,23 @@ export const VARIANTES = {
 export function oiseau(c) {
   const aile = () => decoupe(forme([[0, 0], [0.42, 0.2], [0.12, 0.34]]), c, 0.014);
   return { aile, corps: decoupe(forme([[-0.05, -0.12], [0.05, -0.12], [0, 0.5]]), c, 0.02) };
+}
+
+// Rameau : une tige et des paires de feuilles, pour border les cadres et pendre sous l'île.
+export function rameau(paires, long, large, graine, c, c2 = c) {
+  const g = alea(graine), l = [couper(forme([[-0.02, 0], [0.02, 0], [0.006, long], [-0.006, long]]), c, 0.012, 2, 0.2)];
+  const feuille = (t) => {
+    const s = new Shape();
+    s.moveTo(0, 0);
+    s.quadraticCurveTo(large * 0.42 * t, large * 0.32 * t, 0, large * t);
+    s.quadraticCurveTo(-large * 0.42 * t, large * 0.32 * t, 0, 0);
+    return s;
+  };
+  for (let i = 0; i < paires; i++) {
+    const u = (i + 0.8) / paires, t = 0.55 + 0.6 * Math.sin(Math.min(1, u * 1.1) * Math.PI * 0.85);
+    for (const k of [-1, 1])
+      l.push(poser(couper(feuille(t), k > 0 ? c : c2, 0.012, 3, 0.2), [0, u * long * 0.94, 0.01 * k], [0.12 * k, 0.35 * k, k * (0.75 + g() * 0.3)]));
+  }
+  l.push(poser(couper(feuille(0.7), c, 0.012, 3, 0.2), [0, long * 0.95, 0]));
+  return coller(l);
 }

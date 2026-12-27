@@ -67,7 +67,7 @@ const actions = {
     enTransition = false;
   },
   son(v) { reglages.son = v; son.demarrer(); son.regler(v); sauver(); },
-  qualite(v) { reglages.qualite = v; scene.qualite(v ?? 0); sauver(); },
+  qualite(v) { reglages.qualite = v; scene.qualite(v ?? parDefaut); sauver(); },
   code: () => enCode(partie),
   charger(code) {
     const p = depuisCode(code);
@@ -93,7 +93,9 @@ function installer(p) {
   sauver();
 }
 
-scene.qualite(reglages.qualite ?? 0);
+// Un écran tactile commence en qualité moyenne ; le mode automatique baisse encore au besoin.
+const parDefaut = matchMedia('(pointer: coarse)').matches ? 1 : 0;
+scene.qualite(reglages.qualite ?? parDefaut);
 if (garde) {
   const absence = (Date.now() - garde.le) / 1000;
   const gain = G.retour(partie, absence);

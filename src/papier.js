@@ -5,6 +5,7 @@ import { alea } from './terrain.js';
 
 export const temps = { value: 0 };   // temps saccadé, comme une animation image par image
 export const vent = { value: 1 };
+export const contreJour = { value: new T.Vector3(0, 0, 1) }; // vers la lampe, dans le repère de la caméra
 
 function grain() {
   const c = document.createElement('canvas');
@@ -41,10 +42,10 @@ const blanc = new T.Color('#ffffff');
 export const forme = (pts) => new T.Shape(pts.map((p) => new T.Vector2(...p)));
 
 // Feuille découpée : face colorée, tranche plus claire comme un carton teinté.
-export function decoupe(shape, couleur, epaisseur = 0.05, courbes = 5) {
+export function decoupe(shape, couleur, epaisseur = 0.05, courbes = 5, clair = 0.45) {
   const g = new T.ExtrudeGeometry(shape, { depth: epaisseur, bevelEnabled: false, curveSegments: courbes });
   const n = g.attributes.position.count, col = new Float32Array(n * 3);
-  const face = new T.Color(couleur), tranche = face.clone().lerp(blanc, 0.45);
+  const face = new T.Color(couleur), tranche = face.clone().lerp(blanc, clair);
   for (const { start, count, materialIndex } of g.groups) {
     const c = materialIndex ? tranche : face;
     for (let i = start; i < start + count; i++) c.toArray(col, i * 3);
@@ -86,9 +87,15 @@ const deplie = (m, ombre) => {
   m.onBeforeCompile = (s) => {
     s.uniforms.uTemps = temps;
     s.uniforms.uVent = vent;
+    s.uniforms.uJour = contreJour;
     s.vertexShader = s.vertexShader
       .replace('#include <common>', '#include <common>\n' + tete)
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n' + corps);
+    // Le papier mince laisse passer la lumière : les faces à contre-jour s'allument.
+    if (!ombre)
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uJour;')
+        .replace('#include <opaque_fragment>', `float passe=pow(max(0.,dot(-normal,uJour)),1.4);
+          outgoingLight+=diffuseColor.rgb*(diffuseColor.rgb*.75+.1)*passe*.62;\n#include <opaque_fragment>`);
     if (!ombre)
       s.vertexShader = s.vertexShader.replace('#include <beginnormal_vertex>',
         '#include <beginnormal_vertex>\nobjectNormal=tourne(objectNormal,-pli*(1.-clamp(vie.x,0.,1.)));');

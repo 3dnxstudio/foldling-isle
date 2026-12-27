@@ -3,13 +3,14 @@ import * as T from 'three';
 import { Ile } from './ile.js';
 import { Theatre, Oiseau, PALETTES } from './theatre.js';
 import { Particules } from './particules.js';
-import { temps, vent, matiere } from './papier.js';
+import { Rendu } from './rendu.js';
+import { temps, vent, contreJour, matiere } from './papier.js';
 import { VARIANTES } from './modeles.js';
 
 export const QUALITES = [
-  { nom: 'Haute', dpr: 2, ombre: 2048, chaque: 1 },
-  { nom: 'Moyenne', dpr: 1.5, ombre: 1024, chaque: 2 },
-  { nom: 'Légère', dpr: 1, ombre: 1024, chaque: 4 },
+  { nom: 'Haute', dpr: 2, ombre: 2048, chaque: 1, photo: true, ao: true },
+  { nom: 'Moyenne', dpr: 1.5, ombre: 1024, chaque: 2, photo: true, ao: false },
+  { nom: 'Légère', dpr: 1, ombre: 1024, chaque: 4, photo: false, ao: false },
 ];
 const calme = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const sature = (x) => Math.min(1, Math.max(0, x));
@@ -21,6 +22,7 @@ export class Scene {
     this.r.shadowMap.enabled = true;
     this.r.shadowMap.type = T.PCFShadowMap;
     this.canvas = canvas;
+    this.rendu = new Rendu(this.r);
     this.surTouche = surTouche;
     this.surVisiteur = surVisiteur;
     this.s = new T.Scene();
@@ -90,6 +92,9 @@ export class Scene {
   taille() {
     const W = innerWidth, H = innerHeight, portrait = H > W * 1.05;
     this.r.setSize(W, H, false);
+    const q = QUALITES[this.q];
+    if (q.photo) this.rendu.regler(W, H, this.r.getPixelRatio(), q.ao);
+    else this.rendu.liberer();
     const c = this.camera;
     c.aspect = W / H;
     // Garde l'île entière à l'écran, du téléphone étroit à l'écran large.
@@ -234,7 +239,10 @@ export class Scene {
     }
     if (this.scenette) this.#jouer(d);
     if (this.images++ % QUALITES[this.q].chaque === 0) this.r.shadowMap.needsUpdate = true;
-    this.r.render(this.s, this.camera);
+    // Pendant l'entracte, le rideau passe devant l'objectif : toute l'image reste nette.
+    this.rendu.net += ((this.scenette ? 0 : 1) - this.rendu.net) * Math.min(1, d * 4);
+    contreJour.value.copy(this.cle.position).normalize().transformDirection(this.camera.matrixWorldInverse);
+    this.rendu.dessiner(this.s, this.camera);
   }
 
   #jouer(d) {
