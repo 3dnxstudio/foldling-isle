@@ -1,5 +1,6 @@
 // L'interface : étiquettes, languettes et fanions du même papier que le décor.
 import * as G from './game.js';
+import { T, langue, LANGUES, nombre, entier } from './langues.js';
 
 const el = (h) => { const t = document.createElement('template'); t.innerHTML = h.trim(); return t.content.firstChild; };
 const TEINTES = ['#8fcf6c', '#ffb7cb', '#ffb14a', '#45bb84', '#8fd0ff', '#ffd66b', '#c9b4ff', '#7de8c3'];
@@ -14,13 +15,13 @@ export class Interface {
     this.reglages = reglages;
     racine.append(
       (this.compteur = el(`<div class="compteur"><div><b>0</b>${LUEUR}<span></span></div></div>`)),
-      (this.fanions = el(`<div class="haut"><ol class="fanions" aria-label="Saisons">${G.SAISONS.map((s, i) => `<li style="--c:${FANIONS[i]}"><span>${s.nom}</span></li>`).join('')}</ol><button class="menu-b" type="button">Menu</button></div>`)),
+      (this.fanions = el(`<div class="haut"><ol class="fanions" aria-label="${T.listeSaisons}">${G.SAISONS.map((s, i) => `<li style="--c:${FANIONS[i]}"><span>${T.saisons[s.id]}</span></li>`).join('')}</ol><button class="menu-b" type="button">${T.menu}</button></div>`)),
       (this.but = el(`<div class="but" hidden><div><p></p><i></i></div></div>`)),
-      (this.conseil = el(`<p class="conseil">Touche l'île</p>`)),
+      (this.conseil = el(`<p class="conseil">${T.conseil}</p>`)),
       (this.bas = el(`<div class="bas"></div>`)),
       (this.annonces = el(`<div class="annonces" role="status"></div>`)));
     this.cartes = G.ELEMENTS.map((e, i) => {
-      const c = el(`<button type="button" class="carte" hidden style="--c:${TEINTES[i]}"><span class="feuille"><img alt="" src="${icones[e.id]}"><b>${e.nom}</b><span class="gain"></span><span class="prix">${LUEUR}<em></em></span></span><span class="n"><i></i></span></button>`);
+      const c = el(`<button type="button" class="carte" hidden style="--c:${TEINTES[i]}"><span class="feuille"><img alt="" src="${icones[e.id]}"><b>${T.elements[e.id]}</b><span class="gain"></span><span class="prix">${LUEUR}<em></em></span></span><span class="n"><i></i></span></button>`);
       this.#maintenir(c, () => {
         const ok = this.a.acheter(i);
         c.classList.remove('tire', 'refus');
@@ -33,7 +34,7 @@ export class Interface {
     });
     this.offre = el(`<button type="button" class="offre" hidden><span><b></b><i></i></span></button>`);
     this.offre.onclick = () => this.a.offrir();
-    this.repos = el('<button type="button" class="offre repos" hidden><span><b>Contempler l\'île</b><i>Saisons et photo</i></span></button>');
+    this.repos = el(`<button type="button" class="offre repos" hidden><span><b>${T.contempler}</b><i>${T.contemplerAide}</i></span></button>`);
     this.repos.onclick = () => this.contempler(true);
     this.bas.append(this.offre, this.repos);
     this.fanions.querySelector('button').onclick = () => this.menu();
@@ -59,9 +60,9 @@ export class Interface {
   }
 
   montrer(s) {
-    this.compteur.querySelector('b').textContent = G.nombre(s.lumiere);
+    this.compteur.querySelector('b').textContent = nombre(s.lumiere);
     const p = G.production(s);
-    this.compteur.querySelector('span').innerHTML = p ? `<em>lumières, </em>+${G.nombre(p)}/s` : 'lumières';
+    this.compteur.querySelector('span').innerHTML = p ? `<em>${T.lumieres}, </em>+${nombre(p)}${T.parSeconde}` : T.lumieres;
     this.conseil.classList.toggle('parti', s.touches > 4 || s.possede[0] > 0);
     this.cartes.forEach(({ c, prix, gain, n, t }, i) => {
       const ouvert = G.estOuvert(s, i) && (s.possede[i] > 0 || i > 0 || s.lumiere >= 4);
@@ -69,25 +70,25 @@ export class Interface {
       if (!ouvert) c.hidden = true;
       const cout = G.prix(s, i), nb = s.possede[i], pal = G.prochainPalier(nb);
       const avant = [0, ...G.PALIERS].filter((x) => x <= nb).at(-1);
-      const plus = G.nombre(G.gainSuivant(s, i));
-      prix.textContent = G.nombre(cout);
-      gain.textContent = `+${plus}/s`;
+      const plus = nombre(G.gainSuivant(s, i));
+      prix.textContent = nombre(cout);
+      gain.textContent = `+${plus}${T.parSeconde}`;
       t.textContent = nb;
       n.style.setProperty('--p', pal ? (nb - avant) / (pal - avant) : 1);
       n.hidden = !nb;
       c.classList.toggle('pret', s.lumiere >= cout);
-      c.setAttribute('aria-label', `${G.ELEMENTS[i].nom}, ${nb} sur l'île, prix ${G.nombre(cout)} lumières, rapporte ${plus} par seconde${pal ? `, production doublée à ${pal}` : ''}`);
+      c.setAttribute('aria-label', T.carte(T.elements[G.ELEMENTS[i].id], nb, nombre(cout), plus, pal));
     });
     const visibles = this.cartes.filter(({ c }) => !c.hidden).length;
     this.bas.classList.toggle('deux-rangs', visibles > 4);
     this.bas.classList.toggle('par-trois', visibles === 5 || visibles === 6);
     this.#objectif(s);
-    const final = s.saison === G.DERNIERE_SAISON, vu = !s.fini && G.offrandeVisible(s), cout = G.SAISONS[s.saison].offrande;
+    const vu = !s.fini && G.offrandeVisible(s), cout = G.SAISONS[s.saison].offrande;
     this.offre.hidden = !vu;
     this.repos.hidden = !s.fini;
     if (vu) {
-      this.offre.querySelector('b').textContent = final ? 'Lever le rideau final' : `Lever le rideau sur l'${G.SAISONS[s.saison + 1].nom.toLowerCase()}`;
-      this.offre.querySelector('i').textContent = `${G.nombre(Math.min(s.lumiere, cout))} sur ${G.nombre(cout)} lumières`;
+      this.offre.querySelector('b').textContent = T.offre[G.SAISONS[s.saison].id];
+      this.offre.querySelector('i').textContent = T.surLumieres(nombre(Math.min(s.lumiere, cout)), nombre(cout));
       this.offre.style.setProperty('--p', Math.min(1, s.lumiere / cout));
       this.offre.classList.toggle('pret', G.peutOffrir(s));
     }
@@ -99,21 +100,21 @@ export class Interface {
     b.hidden = !o;
     if (!o) return;
     const change = () => {
-      b.querySelector('p').textContent = o.texte;
+      b.querySelector('p').textContent = [T.objectifs[o.id]].flat().at(o.pret ? -1 : 0);
       this.cle = cle;
     };
     if (this.cle === undefined || cle <= this.cle) change();
     else if (!this.bascule) { // la languette se coche, puis montre la suite
       this.a.objectifAtteint();
       b.classList.add('fait');
-      b.querySelector('i').textContent = 'Réussi !';
+      b.querySelector('i').textContent = T.reussi;
       b.style.setProperty('--p', 1);
       this.bascule = setTimeout(() => { this.bascule = 0; this.cle = undefined; b.classList.remove('fait'); }, 1100);
     }
     if (this.bascule) return;
     const v = Math.min(o.valeur, o.but);
     b.style.setProperty('--p', v / o.but);
-    b.querySelector('i').textContent = `${G.nombre(Math.floor(v))} sur ${G.nombre(o.but)}`;
+    b.querySelector('i').textContent = T.sur(nombre(Math.floor(v)), nombre(o.but));
     // Une flèche montre la bonne carte dès qu'elle est à portée, le temps d'apprendre.
     const cible = typeof o.ou === 'number' ? this.cartes[o.ou].c : o.ou === 'offre' ? this.offre : null;
     if (cible?.classList.contains('pret') && (o.but === 1 || o.ou === 'offre')) cible.classList.add('vise');
@@ -154,19 +155,19 @@ export class Interface {
 
   // Fin de partie : le mot de la fin, puis l'île seule, saison au choix, prête à photographier.
   #fin() {
-    const f = (this.generique = el(`<dialog class="menu fin" aria-labelledby="titre-f"><h2 id="titre-f">L'île est réveillée</h2>
-      <p>Les quatre saisons sont revenues, et l'aurore danse au-dessus d'elles. Merci d'avoir joué.</p>
+    const f = (this.generique = el(`<dialog class="menu fin" aria-labelledby="titre-f"><h2 id="titre-f">${T.fin.titre}</h2>
+      <p>${T.fin.texte}</p>
       <p class="bilan"></p>
-      <button type="button" class="fort">Contempler l'île</button>
-      <button type="button">Continuer à planter</button>
-      <p class="studio">Un jeu de papier découpé par <b>3DNX Studio</b>, réalisé avec three.js</p></dialog>`));
+      <button type="button" class="fort">${T.contempler}</button>
+      <button type="button">${T.fin.continuer}</button>
+      <p class="studio">${T.fin.studio}</p></dialog>`));
     document.body.append(f);
     const [voir, rester] = f.querySelectorAll('button');
     voir.onclick = () => { f.close(); this.contempler(true); };
     rester.onclick = () => f.close();
-    const c = (this.contemplation = el(`<div class="contemplation" hidden role="toolbar" aria-label="Contempler l'île">
-      ${G.SAISONS.map((s, i) => `<button type="button" style="--c:${FANIONS[i]}">${s.nom}</button>`).join('')}
-      <button type="button" class="photo">Prendre une photo</button><button type="button" class="sortir">Retour</button></div>`));
+    const c = (this.contemplation = el(`<div class="contemplation" hidden role="toolbar" aria-label="${T.contempler}">
+      ${G.SAISONS.map((s, i) => `<button type="button" style="--c:${FANIONS[i]}">${T.saisons[s.id]}</button>`).join('')}
+      <button type="button" class="photo">${T.photo}</button><button type="button" class="sortir">${T.retour}</button></div>`));
     document.body.append(c);
     [...c.querySelectorAll('button')].forEach((b, i) => {
       b.onclick = () => { if (i < 4) this.a.habiller(i); else if (i === 4) this.a.photo(); else this.contempler(false); };
@@ -174,9 +175,8 @@ export class Interface {
     addEventListener('keydown', (e) => { if (e.key === 'Escape' && !c.hidden) this.contempler(false); });
   }
   finir(s) {
-    const mots = (n, mot) => `${n.toLocaleString('fr-FR')} ${mot}${n > 1 ? 's' : ''}`;
     this.generique.querySelector('.bilan').textContent =
-      `Ta partie : ${mots(Math.max(1, Math.round(s.temps / 60)), 'minute')}, ${mots(s.touches, 'caresse')} à l'île et ${mots(s.possede.reduce((a, b) => a + b), 'élément')} ramenés à la vie.`;
+      T.fin.bilan(Math.max(1, Math.round(s.temps / 60)), s.touches, s.possede.reduce((a, b) => a + b), entier);
     this.generique.showModal();
   }
   contempler(oui) {
@@ -193,14 +193,14 @@ export class Interface {
     h.scrollTop = 0;
   }
   #histoire(icones) {
-    const h = (this.histoire = el(`<dialog class="menu histoire" aria-labelledby="titre-h"><h2 id="titre-h">L'île s'est endormie</h2>
-      <p>Elle a perdu ses couleurs et ses saisons. À toi de la réveiller.</p>
+    const h = (this.histoire = el(`<dialog class="menu histoire" aria-labelledby="titre-h"><h2 id="titre-h">${T.histoire.titre}</h2>
+      <p>${T.histoire.intro}</p>
       <ol>
-        <li><span>${LUEUR}</span><p><b>Touche l'île.</b> Chaque geste libère un peu de lumière.</p></li>
-        <li><span><img alt="" src="${icones.fleurs}"></span><p><b>Plante avec ta lumière.</b> Chaque plante rend ses couleurs à l'île et récolte de la lumière à ta place.</p></li>
-        <li><span class="saisons">${FANIONS.map((c) => `<i style="background:${c}"></i>`).join('')}</span><p><b>Ramène les quatre saisons.</b> Avec assez de lumière, le rideau se lève sur la suivante.</p></li>
+        <li><span>${LUEUR}</span><p>${T.histoire.regles[0]}</p></li>
+        <li><span><img alt="" src="${icones.fleurs}"></span><p>${T.histoire.regles[1]}</p></li>
+        <li><span class="saisons">${FANIONS.map((c) => `<i style="background:${c}"></i>`).join('')}</span><p>${T.histoire.regles[2]}</p></li>
       </ol>
-      <button type="button" class="fort">Réveiller l'île</button></dialog>`));
+      <button type="button" class="fort">${T.histoire.bouton}</button></dialog>`));
     document.body.append(h);
     h.querySelector('button').onclick = () => h.close();
     h.addEventListener('close', () => this.a.histoireLue());
@@ -208,25 +208,26 @@ export class Interface {
 
   #menu() {
     let invite = null;
-    const d = (this.d = el(`<dialog class="menu"><h2>Menu</h2>
-      <button type="button" data-a="aide">Comment jouer</button>
+    const R = T.reglages, codes = Object.keys(LANGUES);
+    const d = (this.d = el(`<dialog class="menu"><h2>${T.menu}</h2>
+      <button type="button" data-a="aide">${R.aide}</button>
       <button type="button" data-a="son"></button>
       <button type="button" data-a="qualite"></button>
-      <button type="button" data-a="installer">Installer le jeu</button>
+      <button type="button" data-a="langue">${R.langue(T.langue)}</button>
+      <button type="button" data-a="installer">${R.installer}</button>
       <p class="aide" hidden></p>
-      <label for="code">Code de sauvegarde</label>
+      <label for="code">${R.code}</label>
       <textarea id="code" rows="3" spellcheck="false" autocomplete="off"></textarea>
-      <div class="deux"><button type="button" data-a="copier">Copier</button><button type="button" data-a="charger">Charger ce code</button></div>
-      <button type="button" data-a="zero">Recommencer l'île</button>
-      <button type="button" data-a="fermer" class="fort">Retour à l'île</button></dialog>`));
+      <div class="deux"><button type="button" data-a="copier">${R.copier}</button><button type="button" data-a="charger">${R.charger}</button></div>
+      <button type="button" data-a="zero">${R.zero}</button>
+      <button type="button" data-a="fermer" class="fort">${R.fermer}</button></dialog>`));
     document.body.append(d);
     const b = (n) => d.querySelector(`[data-a=${n}]`), aide = d.querySelector('.aide'), code = d.querySelector('textarea');
     const dire = (t) => { aide.textContent = t; aide.hidden = !t; };
-    const NOMS = ['haute', 'moyenne', 'légère'];
     const relire = () => {
-      b('son').textContent = this.reglages.son ? 'Son : activé' : 'Son : coupé';
-      b('qualite').textContent = `Image : ${this.reglages.qualite === null ? 'automatique' : NOMS[this.reglages.qualite]}`;
-      b('zero').textContent = "Recommencer l'île";
+      b('son').textContent = R.son[+this.reglages.son];
+      b('qualite').textContent = this.reglages.qualite === null ? R.image.auto : R.image.niveaux[this.reglages.qualite];
+      b('zero').textContent = R.zero;
       delete b('zero').dataset.sur;
       b('installer').hidden = matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches || navigator.standalone === true;
     };
@@ -235,21 +236,21 @@ export class Interface {
     b('aide').onclick = () => this.raconter();
     b('son').onclick = () => { this.a.son(!this.reglages.son); relire(); };
     b('qualite').onclick = () => { const q = this.reglages.qualite; this.a.qualite(q === null ? 0 : q === 2 ? null : q + 1); relire(); };
+    b('langue').onclick = () => this.a.langue(codes[(codes.indexOf(langue) + 1) % codes.length]);
     b('installer').onclick = async () => {
       if (invite) { invite.prompt(); invite = null; return; }
       const pomme = /iPhone|iPad/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
-      dire(pomme ? "Ouvre le menu Partager du navigateur, puis choisis « Sur l'écran d'accueil »."
-        : "Ouvre le menu du navigateur et choisis l'installation. Si elle n'y figure pas, ce navigateur ne la propose pas ici.");
+      dire(pomme ? R.installerApple : R.installerAutre);
     };
     b('copier').onclick = async () => {
-      try { await navigator.clipboard.writeText(this.a.code()); dire('Code copié.'); }
-      catch { code.select(); dire('Copie bloquée : le code est sélectionné, copie-le à la main.'); }
+      try { await navigator.clipboard.writeText(this.a.code()); dire(R.copie); }
+      catch { code.select(); dire(R.copieBloquee); }
     };
-    b('charger').onclick = () => { if (this.a.charger(code.value)) d.close(); else dire("Ce code n'est pas valide. Vérifie qu'il est complet."); };
+    b('charger').onclick = () => { if (this.a.charger(code.value)) d.close(); else dire(R.codeFaux); };
     b('zero').onclick = (e) => {
       if (e.target.dataset.sur) { d.close(); this.a.recommencer(); return; }
       e.target.dataset.sur = 1;
-      e.target.textContent = 'Toucher encore pour tout effacer';
+      e.target.textContent = R.zeroSur;
     };
     b('fermer').onclick = () => d.close();
     d.addEventListener('click', (e) => { if (e.target === d) d.close(); });

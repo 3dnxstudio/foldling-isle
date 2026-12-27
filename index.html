@@ -1,18 +1,27 @@
 <!doctype html>
-<html lang="fr">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>L'île qui renaît</title>
-<meta name="description" content="Un petit jeu de papier découpé : fais renaître une île, saison après saison.">
+<title>%NOM%</title>
+<meta name="description" content="%DESCRIPTION%">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="en_GB">
+<meta property="og:title" content="%NOM%">
+<meta property="og:description" content="%DESCRIPTION%">
+<meta property="og:url" content="%VITE_SITE%/">
+<meta property="og:image" content="%VITE_SITE%/partage.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#123a5e">
 <link rel="icon" href="./icone-192.png">
 <link rel="apple-touch-icon" href="./icone-192.png">
 </head>
 <body>
-<canvas id="scene" aria-label="L'île. Touche-la pour récolter de la lumière, fais glisser pour la tourner."></canvas>
+<canvas id="scene" aria-label="%NOM%"></canvas>
 <div id="ui" hidden></div>
-<div id="accueil"><p>3DNX Studio</p><h1>L'île qui renaît</h1></div>
+<div id="accueil"><p>3DNX Studio</p><h1>%NOM%</h1></div>
 <script type="module" src="/src/main.js"></script>
 </body>
 </html>

@@ -9,9 +9,9 @@ import { Nuee, Lucioles, Aurore, Chute } from './vivants.js';
 import { ICONES } from './modeles.js';
 
 export const QUALITES = [
-  { nom: 'Haute', dpr: 2, ombre: 2048, chaque: 1, photo: true, ao: true },
-  { nom: 'Moyenne', dpr: 1.5, ombre: 1024, chaque: 2, photo: true, ao: false },
-  { nom: 'Légère', dpr: 1, ombre: 1024, chaque: 4, photo: false, ao: false },
+  { dpr: 2, ombre: 2048, chaque: 1, photo: true, ao: true },
+  { dpr: 1.5, ombre: 1024, chaque: 2, photo: true, ao: false },
+  { dpr: 1, ombre: 1024, chaque: 4, photo: false, ao: false },
 ];
 const CONFETTIS = {
   mousse: ['#17a58d', '#d9ea5c', '#8fcf6c'], fleurs: ['#ff5f8f', '#ffd23f', '#fff'], buissons: ['#ffb14a', '#f0563f', '#ffd66b'], arbres: ['#ffb7cb', '#45bb84', '#ffd23f'],
@@ -254,7 +254,7 @@ export class Scene {
     }
   }
   // Carte postale : l'image du moment, dans une marge de papier blanc signée.
-  photo() {
+  photo(nom) {
     this.rendu.dessiner(this.s, this.camera);
     const { width: L, height: H } = this.canvas, m = Math.round(Math.min(L, H) * 0.045), pied = m * 2.4;
     const c = document.createElement('canvas');
@@ -267,7 +267,7 @@ export class Scene {
     x.fillStyle = '#3d1238';
     x.textBaseline = 'middle';
     x.font = `${m * 0.95}px Chango`;
-    x.fillText("L'île qui renaît", m, H + m + pied / 2);
+    x.fillText(nom, m, H + m + pied / 2);
     x.font = `800 ${m * 0.7}px Grandstander`;
     x.textAlign = 'right';
     x.fillText('3DNX Studio', c.width - m, H + m + pied / 2);

@@ -7,13 +7,20 @@ import * as G from './game.js';
 import { Scene } from './scene.js';
 import { Son } from './son.js';
 import { Interface } from './interface.js';
+import { T, langue, choisirLangue, nombre } from './langues.js';
+import { NOM, FICHIER } from './nom.js';
 import { lire, ecrire, enCode, depuisCode } from './sauvegarde.js';
 
 registerSW({ immediate: true });
 
 const garde = lire();
+choisirLangue(garde?.langue, ...navigator.languages);
+document.documentElement.lang = langue;
+document.querySelector('meta[name=description]').content = T.description;
+document.getElementById('scene').setAttribute('aria-label', T.scene);
+
 let partie = garde?.partie ?? G.nouvellePartie();
-const reglages = { son: garde?.son ?? true, qualite: garde?.qualite ?? null, vu: garde?.vu ?? false };
+const reglages = { son: garde?.son ?? true, qualite: garde?.qualite ?? null, vu: garde?.vu ?? false, langue: garde?.langue ?? null };
 const son = new Son();
 son.actif = reglages.son;
 const sauver = () => ecrire(partie, reglages);
@@ -24,16 +31,16 @@ try {
     surTouche(x, y) {
       son.demarrer();
       son.touche();
-      ui.envol(x, y, '+' + G.nombre(G.toucher(partie)));
+      ui.envol(x, y, '+' + nombre(G.toucher(partie)));
     },
     surVisiteur(x, y) {
       son.demarrer();
       son.palier();
-      ui.envol(x, y, '+' + G.nombre(G.cadeauVisiteur(partie)), true);
+      ui.envol(x, y, '+' + nombre(G.cadeauVisiteur(partie)), true);
     },
   });
 } catch (e) {
-  document.querySelector('#accueil').innerHTML = "<p>Ce navigateur n'affiche pas la 3D. Essaie avec une version récente de Chrome, Edge, Firefox ou Safari.</p>";
+  document.querySelector('#accueil').innerHTML = `<p>${T.sans3D}</p>`;
   throw e;
 }
 
@@ -47,7 +54,7 @@ const actions = {
     const n = partie.possede[i];
     scene.pousser(G.ELEMENTS[i].id, n, true);
     navigator.vibrate?.(12);
-    if (G.doublements(n) > avant) { son.palier(); ui.annonce(`${G.ELEMENTS[i].nom} : production doublée`); }
+    if (G.doublements(n) > avant) { son.palier(); ui.annonce(T.double(T.elements[G.ELEMENTS[i].id])); }
     else son.achat(i);
     son.vie = [...partie.possede];
     return true;
@@ -69,12 +76,13 @@ const actions = {
       return;
     }
     await scene.changerSaison(i,
-      () => { son.saison = i; ui.saison(i); ui.entracte(G.SAISONS[i].nom); son.palier(); },
+      () => { son.saison = i; ui.saison(i); ui.entracte(T.saisons[G.SAISONS[i].id]); son.palier(); },
       () => { ui.finEntracte(); son.rideau(); });
     ui.cacher(false);
     enTransition = false;
   },
   son(v) { reglages.son = v; son.demarrer(); son.regler(v); sauver(); },
+  langue(l) { reglages.langue = l; sauver(); location.reload(); },
   qualite(v) { reglages.qualite = v; scene.qualite(v ?? parDefaut); sauver(); },
   code: () => enCode(partie),
   charger(code) {
@@ -89,8 +97,8 @@ const actions = {
   contempler(oui) { scene.tourne = oui; },
   async photo() {
     son.palier();
-    const image = await scene.photo();
-    const fichier = new File([image], 'ile-qui-renait.png', { type: 'image/png' });
+    const image = await scene.photo(NOM);
+    const fichier = new File([image], `${FICHIER}.png`, { type: 'image/png' });
     // Au téléphone, la feuille de partage permet d'enregistrer dans les photos.
     if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [fichier] })) {
       try { await navigator.share({ files: [fichier] }); return; }
@@ -126,7 +134,7 @@ scene.qualite(reglages.qualite ?? parDefaut);
 if (garde) {
   const absence = (Date.now() - garde.le) / 1000;
   const gain = G.retour(partie, absence);
-  if (absence > 60 && gain >= 1) ui.annonce(`Pendant ton absence : +${G.nombre(gain)} lumières`, 6000);
+  if (absence > 60 && gain >= 1) ui.annonce(T.absence(nombre(gain)), 6000);
 }
 installer(partie);
 

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as G from '../src/game.js';
+import { LANGUES, choisirLangue, nombre } from '../src/langues.js';
 
 // Joueur qui achète l'élément le plus vite remboursé, puis épargne pour l'offrande.
 function partie(touchesParSeconde) {
@@ -68,11 +69,15 @@ test('une sauvegarde abîmée est refusée ou nettoyée', () => {
   assert.deepEqual([s.lumiere, s.saison, s.possede], [0, 3, [3, 0, 0, 0, 0, 0, 0, 0]]);
 });
 
-test('les nombres se lisent en français', () => {
-  assert.equal(G.nombre(1.5), '1,5');
-  assert.equal(G.nombre(128400), '128 k');
-  assert.equal(G.nombre(18240), '18,2 k');
-  assert.equal(G.nombre(2.5e6), '2,5 M');
+test('les nombres suivent la langue', () => {
+  assert.equal(nombre(1.5), '1,5');
+  assert.equal(nombre(128400), '128 k');
+  assert.equal(nombre(18240), '18,2 k');
+  assert.equal(nombre(2.5e6), '2,5 M');
+  choisirLangue('en');
+  assert.equal(nombre(18240), '18.2K');
+  assert.equal(nombre(1234), '1,234');
+  choisirLangue('fr');
 });
 
 test('les objectifs se suivent et passent à la saison suivante', () => {
@@ -86,7 +91,7 @@ test('les objectifs se suivent et passent à la saison suivante', () => {
   assert.equal(G.objectif(s).ou, 'offre');
   s.lumiere = 5000;
   assert.equal(G.objectif(s).ou, 'offre', "l'été n'est annoncé qu'une fois le rideau levé");
-  assert.match(G.objectif(s).texte, /rideau/);
+  assert.equal(G.objectif(s).pret, true);
   s.possede = [3, 1, 0, 0, 0, 0, 0, 0];
   s.saison = 1;
   assert.equal(G.objectif(s).ou, 2);
@@ -95,7 +100,7 @@ test('les objectifs se suivent et passent à la saison suivante', () => {
   s.saison = 3;
   s.possede = Array(8).fill(10);
   s.lumiere = 2e9;
-  assert.match(G.objectif(s).texte, /final/);
+  assert.deepEqual([G.objectif(s).id, G.objectif(s).pret], ['hiver', true]);
   assert.equal(G.offrir(s), true);
   assert.equal(s.fini, true);
   assert.equal(G.offrir(s), false, 'une seule fin');
@@ -116,4 +121,12 @@ test('une sauvegarde du prototype à quatre éléments se recharge', () => {
   assert.deepEqual(s.possede, [12, 10, 3, 1, 0, 0, 0, 0]);
   assert.equal(s.saison, 1);
   assert.equal(s.fini, false);
+});
+
+test('chaque langue a tous les textes', () => {
+  const forme = (x) => (Array.isArray(x) ? x.map(forme) : x && typeof x === 'object' ? Object.fromEntries(Object.keys(x).sort().map((k) => [k, forme(x[k])])) : typeof x);
+  for (const [code, textes] of Object.entries(LANGUES)) {
+    assert.deepEqual(forme(textes), forme(LANGUES.fr), code);
+    for (const o of G.OBJECTIFS) assert.ok(textes.objectifs[o.id], `${code} : ${o.id}`);
+  }
 });
