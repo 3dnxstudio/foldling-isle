@@ -59,4 +59,6 @@ Code and comments are in French.
 | `src/interface.js`, `src/style.css` | Interface |
 | `src/son.js` | Music and sounds |
 
-Licences for three.js and the two fonts are in `public/licenses.txt`.
+## Licence
+
+The game is released under the [MIT licence](LICENSE), © 2026 3DNX Studio. Licences for three.js and the two fonts are in `public/licenses.txt`.

@@ -42,4 +42,8 @@ git push -u origin main
 
 Chaque envoi sur `main` lance ensuite les tests, puis met le jeu à jour (`.github/workflows/pages.yml`).
 
-Le rôle de chaque fichier est décrit dans le [README anglais](README.md#where-things-are). Les licences de three.js et des deux polices sont dans `public/licenses.txt`.
+Le rôle de chaque fichier est décrit dans le [README anglais](README.md#where-things-are).
+
+## Licence
+
+Le jeu est sous [licence MIT](LICENSE), © 2026 3DNX Studio. Les licences de three.js et des deux polices sont dans `public/licenses.txt`.
