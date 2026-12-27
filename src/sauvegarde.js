@@ -5,7 +5,7 @@ export function lire() {
   try {
     const b = JSON.parse(localStorage.getItem(CLE));
     const partie = valider(b?.partie);
-    return partie && { partie, le: Number(b.le) || Date.now(), son: b.son !== false, qualite: [0, 1, 2].includes(b.qualite) ? b.qualite : null };
+    return partie && { partie, le: Number(b.le) || Date.now(), son: b.son !== false, vu: b.vu === true, qualite: [0, 1, 2].includes(b.qualite) ? b.qualite : null };
   } catch { return null; }
 }
 export function ecrire(partie, reglages) {

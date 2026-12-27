@@ -13,7 +13,7 @@ registerSW({ immediate: true });
 
 const garde = lire();
 let partie = garde?.partie ?? G.nouvellePartie();
-const reglages = { son: garde?.son ?? true, qualite: garde?.qualite ?? null };
+const reglages = { son: garde?.son ?? true, qualite: garde?.qualite ?? null, vu: garde?.vu ?? false };
 const son = new Son();
 son.actif = reglages.son;
 const sauver = () => ecrire(partie, reglages);
@@ -75,7 +75,9 @@ const actions = {
     installer(p);
     return true;
   },
-  recommencer() { installer(G.nouvellePartie()); },
+  recommencer() { installer(G.nouvellePartie()); ui.raconter(); },
+  histoireLue() { reglages.vu = true; son.demarrer(); son.palier(); sauver(); },
+  objectifAtteint() { son.palier(); },
 };
 
 const icones = scene.icones();
@@ -129,4 +131,5 @@ function image(t) {
 await document.fonts.ready;
 ui.montrer(partie);
 document.getElementById('ui').hidden = false;
+if (!reglages.vu) ui.raconter();
 requestAnimationFrame((t) => { avant = t; image(t); document.getElementById('accueil').classList.add('parti'); });

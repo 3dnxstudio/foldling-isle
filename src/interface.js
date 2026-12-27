@@ -3,6 +3,8 @@ import * as G from './game.js';
 
 const el = (h) => { const t = document.createElement('template'); t.innerHTML = h.trim(); return t.content.firstChild; };
 const TEINTES = ['#8fcf6c', '#ffb7cb', '#ffb14a', '#45bb84'];
+// Éclat de lumière : la même fleur de papier jaune que celle qui jaillit de l'île.
+const LUEUR = `<svg class="lueur" viewBox="-12 -12 24 24" aria-hidden="true"><path d="M0-11C5-9 5-5 3.5-3.5 5-5 9-5 11 0 9 5 5 5 3.5 3.5 5 5 5 9 0 11-5 9-5 5-3.5 3.5-5 5-9 5-11 0-9-5-5-5-3.5-3.5-5-5-5-9 0-11Z" fill="#ffc21a"/><circle r="3.6" fill="#fff6cf"/></svg>`;
 const FANIONS = ['#17a58d', '#ff8f3f', '#a82a55', '#1c4f9c'];
 
 export class Interface {
@@ -11,13 +13,14 @@ export class Interface {
     this.a = actions;
     this.reglages = reglages;
     racine.append(
-      (this.compteur = el(`<div class="compteur"><div><b>0</b><span></span></div></div>`)),
+      (this.compteur = el(`<div class="compteur"><div><b>0</b>${LUEUR}<span></span></div></div>`)),
       (this.fanions = el(`<div class="haut"><ol class="fanions" aria-label="Saisons">${G.SAISONS.map((s, i) => `<li style="--c:${FANIONS[i]}"><span>${s.nom}</span></li>`).join('')}</ol><button class="menu-b" type="button">Menu</button></div>`)),
+      (this.but = el(`<div class="but" hidden><div><p></p><i></i></div></div>`)),
       (this.conseil = el(`<p class="conseil">Touche l'île</p>`)),
       (this.bas = el(`<div class="bas"></div>`)),
       (this.annonces = el(`<div class="annonces" role="status"></div>`)));
     this.cartes = G.ELEMENTS.map((e, i) => {
-      const c = el(`<button type="button" class="carte" hidden style="--c:${TEINTES[i]}"><span class="feuille"><img alt="" src="${icones[e.id]}"><b>${e.nom}</b><span class="prix"></span></span><span class="n"><i></i></span></button>`);
+      const c = el(`<button type="button" class="carte" hidden style="--c:${TEINTES[i]}"><span class="feuille"><img alt="" src="${icones[e.id]}"><b>${e.nom}</b><span class="gain"></span><span class="prix">${LUEUR}<em></em></span></span><span class="n"><i></i></span></button>`);
       this.#maintenir(c, () => {
         const ok = this.a.acheter(i);
         c.classList.remove('tire', 'refus');
@@ -26,13 +29,14 @@ export class Interface {
         return ok;
       });
       this.bas.append(c);
-      return { c, prix: c.querySelector('.prix'), n: c.querySelector('.n'), t: c.querySelector('.n i') };
+      return { c, prix: c.querySelector('.prix em'), gain: c.querySelector('.gain'), n: c.querySelector('.n'), t: c.querySelector('.n i') };
     });
     this.offre = el(`<button type="button" class="offre" hidden><span><b></b><i></i></span></button>`);
     this.offre.onclick = () => this.a.offrir();
     this.bas.append(this.offre);
     this.fanions.querySelector('button').onclick = () => this.menu();
     this.#menu();
+    this.#histoire(icones);
   }
 
   // Un appui achète, un appui prolongé achète en série.
@@ -56,19 +60,22 @@ export class Interface {
     const p = G.production(s);
     this.compteur.querySelector('span').textContent = p ? `lumières, +${G.nombre(p)}/s` : 'lumières';
     this.conseil.classList.toggle('parti', s.touches > 4 || s.possede[0] > 0);
-    this.cartes.forEach(({ c, prix, n, t }, i) => {
+    this.cartes.forEach(({ c, prix, gain, n, t }, i) => {
       const ouvert = G.estOuvert(s, i) && (s.possede[i] > 0 || i > 0 || s.lumiere >= 4);
       if (c.hidden && ouvert) { c.hidden = false; c.classList.add('arrive'); }
       if (!ouvert) c.hidden = true;
       const cout = G.prix(s, i), nb = s.possede[i], pal = G.prochainPalier(nb);
       const avant = [0, ...G.PALIERS].filter((x) => x <= nb).at(-1);
+      const plus = G.nombre(G.gainSuivant(s, i));
       prix.textContent = G.nombre(cout);
+      gain.textContent = `+${plus}/s`;
       t.textContent = nb;
       n.style.setProperty('--p', pal ? (nb - avant) / (pal - avant) : 1);
       n.hidden = !nb;
       c.classList.toggle('pret', s.lumiere >= cout);
-      c.setAttribute('aria-label', `${G.ELEMENTS[i].nom}, ${nb} sur l'île, prix ${G.nombre(cout)} lumières${pal ? `, production doublée à ${pal}` : ''}`);
+      c.setAttribute('aria-label', `${G.ELEMENTS[i].nom}, ${nb} sur l'île, prix ${G.nombre(cout)} lumières, rapporte ${plus} par seconde${pal ? `, production doublée à ${pal}` : ''}`);
     });
+    this.#objectif(s);
     const fin = s.saison >= G.DERNIERE_SAISON, vu = G.offrandeVisible(s), cout = G.SAISONS[s.saison].offrande;
     this.offre.hidden = !vu;
     if (vu) {
@@ -81,7 +88,34 @@ export class Interface {
     }
   }
 
+  #objectif(s) {
+    const o = G.objectif(s), b = this.but, cle = o ? o.i : -1;
+    this.bas.querySelectorAll('.vise').forEach((x) => x.classList.remove('vise'));
+    b.hidden = !o;
+    if (!o) return;
+    const change = () => {
+      b.querySelector('p').textContent = o.texte;
+      this.cle = cle;
+    };
+    if (this.cle === undefined || cle <= this.cle) change();
+    else if (!this.bascule) { // la languette se coche, puis montre la suite
+      this.a.objectifAtteint();
+      b.classList.add('fait');
+      b.querySelector('i').textContent = 'Réussi !';
+      b.style.setProperty('--p', 1);
+      this.bascule = setTimeout(() => { this.bascule = 0; this.cle = undefined; b.classList.remove('fait'); }, 1100);
+    }
+    if (this.bascule) return;
+    const v = Math.min(o.valeur, o.but);
+    b.style.setProperty('--p', v / o.but);
+    b.querySelector('i').textContent = `${G.nombre(Math.floor(v))} sur ${G.nombre(o.but)}`;
+    // Une flèche montre la bonne carte dès qu'elle est à portée, le temps d'apprendre.
+    const cible = typeof o.ou === 'number' ? this.cartes[o.ou].c : o.ou === 'offre' ? this.offre : null;
+    if (cible?.classList.contains('pret') && (o.but === 1 || o.ou === 'offre')) cible.classList.add('vise');
+  }
+
   saison(i) {
+    this.cle = undefined;
     document.documentElement.dataset.saison = G.SAISONS[i].id;
     [...this.fanions.querySelectorAll('li')].forEach((l, k) => { l.classList.toggle('ici', k === i); l.classList.toggle('plus-tard', k > i); });
   }
@@ -112,9 +146,30 @@ export class Interface {
     setTimeout(() => t.remove(), 600);
   }
 
+  raconter() {
+    this.d.close();
+    const h = this.histoire;
+    if (!h.open) h.showModal();
+    h.scrollTop = 0;
+  }
+  #histoire(icones) {
+    const h = (this.histoire = el(`<dialog class="menu histoire" aria-labelledby="titre-h"><h2 id="titre-h">L'île s'est endormie</h2>
+      <p>Elle a perdu ses couleurs et ses saisons. À toi de la réveiller.</p>
+      <ol>
+        <li><span>${LUEUR}</span><p><b>Touche l'île.</b> Chaque geste libère un peu de lumière.</p></li>
+        <li><span><img alt="" src="${icones.fleurs}"></span><p><b>Plante avec ta lumière.</b> Chaque plante rend ses couleurs à l'île et récolte de la lumière à ta place.</p></li>
+        <li><span class="saisons">${FANIONS.map((c) => `<i style="background:${c}"></i>`).join('')}</span><p><b>Ramène les quatre saisons.</b> Avec assez de lumière, le rideau se lève sur la suivante.</p></li>
+      </ol>
+      <button type="button" class="fort">Réveiller l'île</button></dialog>`));
+    document.body.append(h);
+    h.querySelector('button').onclick = () => h.close();
+    h.addEventListener('close', () => this.a.histoireLue());
+  }
+
   #menu() {
     let invite = null;
     const d = (this.d = el(`<dialog class="menu"><h2>Menu</h2>
+      <button type="button" data-a="aide">Comment jouer</button>
       <button type="button" data-a="son"></button>
       <button type="button" data-a="qualite"></button>
       <button type="button" data-a="installer">Installer le jeu</button>
@@ -137,6 +192,7 @@ export class Interface {
     };
     this.menu = () => { code.value = this.a.code(); dire(''); relire(); d.showModal(); b('fermer').focus(); };
     addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); invite = e; });
+    b('aide').onclick = () => this.raconter();
     b('son').onclick = () => { this.a.son(!this.reglages.son); relire(); };
     b('qualite').onclick = () => { const q = this.reglages.qualite; this.a.qualite(q === null ? 0 : q === 2 ? null : q + 1); relire(); };
     b('installer').onclick = async () => {
@@ -151,7 +207,7 @@ export class Interface {
     };
     b('charger').onclick = () => { if (this.a.charger(code.value)) d.close(); else dire("Ce code n'est pas valide. Vérifie qu'il est complet."); };
     b('zero').onclick = (e) => {
-      if (e.target.dataset.sur) { this.a.recommencer(); d.close(); return; }
+      if (e.target.dataset.sur) { d.close(); this.a.recommencer(); return; }
       e.target.dataset.sur = 1;
       e.target.textContent = 'Toucher encore pour tout effacer';
     };

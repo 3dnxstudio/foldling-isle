@@ -74,3 +74,31 @@ test('les nombres se lisent en français', () => {
   assert.equal(G.nombre(18240), '18,2 k');
   assert.equal(G.nombre(2.5e6), '2,5 M');
 });
+
+test('les objectifs se suivent et passent à la saison suivante', () => {
+  const s = G.nouvellePartie();
+  assert.equal(G.objectif(s).ou, 'ile');
+  s.lumiere = 12;
+  assert.equal(G.objectif(s).i, 1);
+  G.acheter(s, 0);
+  assert.equal(G.objectif(s).i, 2, "dépenser sa lumière ne ramène pas au premier objectif");
+  s.possede = [10, 10, 0, 0];
+  assert.equal(G.objectif(s).ou, 'offre');
+  s.lumiere = 5000;
+  assert.equal(G.objectif(s).ou, 'offre', "l'été n'est annoncé qu'une fois le rideau levé");
+  assert.match(G.objectif(s).texte, /rideau/);
+  s.possede = [3, 1, 0, 0];
+  s.saison = 1;
+  assert.equal(G.objectif(s).ou, 2);
+  s.possede = [3, 1, 10, 10];
+  assert.equal(G.objectif(s), null);
+});
+
+test("le gain affiché est celui que l'achat apporte, doublement compris", () => {
+  for (const n of [0, 4, 9]) {
+    const s = { ...G.nouvellePartie(), possede: [n, 0, 0, 0], lumiere: 1e6 };
+    const gain = G.gainSuivant(s, 0), avant = G.production(s);
+    G.acheter(s, 0);
+    assert.ok(Math.abs(G.production(s) - avant - gain) < 1e-9);
+  }
+});

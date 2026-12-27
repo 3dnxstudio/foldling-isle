@@ -84,6 +84,36 @@ export function retour(s, secondes) {
   return gain;
 }
 
+// Ce que rapporte par seconde l'exemplaire suivant, doublement compris.
+export function gainSuivant(s, i) {
+  const apres = { ...s, possede: s.possede.map((n, k) => n + (k === i)) };
+  return productionDe(apres, i) - productionDe(s, i);
+}
+
+// Objectifs, dans l'ordre. Ils se déduisent de la partie : rien de plus à sauvegarder.
+const planter = (i, but, texte) => ({ texte, but, ou: i, fait: (s) => s.possede[i] });
+export const OBJECTIFS = [
+  { texte: "Touche l'île pour récolter 10 lumières", but: 10, ou: 'ile', fait: (s) => (s.possede[0] ? 10 : s.lumiere) },
+  planter(0, 1, 'Dépense ta lumière : plante de la mousse'),
+  planter(0, 5, 'Plante 5 mousses : elles récoltent toutes seules'),
+  planter(1, 1, 'Fais pousser ta première fleur'),
+  planter(0, 10, '10 mousses, et leur récolte double'),
+  planter(1, 10, '10 fleurs, et leur récolte double'),
+  { texte: "Réunis assez de lumière pour faire venir l'été", but: SAISONS[0].offrande, pret: "Tout est prêt : lève le rideau sur l'été", ou: 'offre', fait: (s) => s.lumiere },
+  planter(2, 1, "L'été est là ! Plante un premier buisson"),
+  planter(3, 1, 'Fais pousser ton premier arbre'),
+  planter(2, 10, '10 buissons, et leur récolte double'),
+  planter(3, 10, '10 arbres, et leur récolte double'),
+];
+const OBJECTIFS_ETE = 7; // les objectifs du printemps sont acquis une fois l'été venu
+export function objectif(s) {
+  const i = OBJECTIFS.findIndex((o, k) => (k >= OBJECTIFS_ETE || !s.saison) && (o.ou === 'offre' || o.fait(s) < o.but));
+  if (i < 0) return null;
+  const o = OBJECTIFS[i], valeur = o.fait(s);
+  // L'offrande reste l'objectif tant que le rideau n'est pas levé, même avec assez de lumière.
+  return { ...o, i, valeur, texte: o.pret && valeur >= o.but ? o.pret : o.texte };
+}
+
 // Visiteur : 20 secondes de production, avec un minimum pour le début de partie.
 export function cadeauVisiteur(s) {
   const gain = Math.max(15 * multiplicateur(s), production(s) * 20);
