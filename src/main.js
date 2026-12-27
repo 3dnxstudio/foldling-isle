@@ -59,8 +59,11 @@ const actions = {
     son.demarrer();
     son.rideau();
     const i = partie.saison;
-    ui.entracte(G.SAISONS[i].nom);
-    await scene.changerSaison(i, () => { son.saison = i; ui.saison(i); son.palier(); });
+    ui.cacher(true);
+    await scene.changerSaison(i,
+      () => { son.saison = i; ui.saison(i); ui.entracte(G.SAISONS[i].nom); son.palier(); },
+      () => { ui.finEntracte(); son.rideau(); });
+    ui.cacher(false);
     enTransition = false;
   },
   son(v) { reglages.son = v; son.demarrer(); son.regler(v); sauver(); },

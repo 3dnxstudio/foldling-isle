@@ -64,7 +64,7 @@ const loin = (liste, d) => (x, z) => liste.every((p) => Math.hypot(p.x - x, p.z 
 // Les premiers achats poussent là où le regard se pose, puis la vie gagne tout le tour.
 const devantDabord = (l) => {
   const g = alea(3);
-  return l.map((p) => [Math.hypot(p.x - 0.1, p.z - 1.3) + g() * 1.6, p]).sort((a, b) => a[0] - b[0]).map((e) => e[1]);
+  return l.map((p) => [Math.hypot(p.x - 0.1, p.z - 1.3) + g() * 0.7, p]).sort((a, b) => a[0] - b[0]).map((e) => e[1]);
 };
 
 const arbres = semer(18, 0.62, 5, (x, z) => z < 1.3 && relief(x, z) > 0.15);

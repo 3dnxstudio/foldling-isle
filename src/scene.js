@@ -116,8 +116,8 @@ export class Scene {
   }
 
   // Rideau fermé, on change le décor, rideau ouvert sur la nouvelle saison.
-  changerSaison(i, auMilieu) {
-    return new Promise((fin) => { this.scenette = { t: 0, i, auMilieu, fin, fait: false }; });
+  changerSaison(i, auMilieu, aLOuverture) {
+    return new Promise((fin) => { this.scenette = { t: 0, i, auMilieu, aLOuverture, fin, fait: 0 }; });
   }
 
   #gestes() {
@@ -241,8 +241,8 @@ export class Scene {
     const s = this.scenette, doux = (x) => x * x * (3 - 2 * x);
     s.t += d;
     this.theatre.fermer(s.t < 3 ? doux(sature(s.t / 1.3)) : 1 - doux(sature((s.t - 3) / 1.7)), this.camera);
-    if (!s.fait && s.t > 1.5) { s.fait = true; this.saison(s.i); s.auMilieu(); }
-    if (s.t > 3.4 && s.i > 0) { this.ile.ruisseau.visible = true; }
+    if (s.fait === 0 && s.t > 1.5) { s.fait = 1; this.saison(s.i); s.auMilieu(); }
+    if (s.fait === 1 && s.t > 3) { s.fait = 2; s.aLOuverture(); }
     if (s.t > 4.8) { this.scenette = null; s.fin(); }
   }
   couler(d) { // l'eau descend de la colline, marche après marche

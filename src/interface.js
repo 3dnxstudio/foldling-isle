@@ -100,13 +100,16 @@ export class Interface {
     this.annonces.replaceChildren(e);
     setTimeout(() => e.remove(), duree);
   }
+  cacher(oui) { this.r.classList.toggle('cache', oui); }
   entracte(nom) {
-    const e = el(`<div class="entracte"><p></p></div>`);
-    e.firstChild.textContent = nom;
-    this.r.classList.add('cache');
-    document.body.append(e);
-    setTimeout(() => this.r.classList.remove('cache'), 4300);
-    setTimeout(() => e.remove(), 3600);
+    this.titre = el('<div class="entracte" role="status"><p></p></div>');
+    this.titre.firstChild.textContent = nom;
+    document.body.append(this.titre);
+  }
+  finEntracte() {
+    const t = this.titre;
+    t.classList.add('sort');
+    setTimeout(() => t.remove(), 600);
   }
 
   #menu() {

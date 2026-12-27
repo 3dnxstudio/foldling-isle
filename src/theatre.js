@@ -7,17 +7,29 @@ import { petales, nuee, oiseau } from './modeles.js';
 export const PALETTES = [
   { // printemps : petit matin d'eau et de feuilles
     cadres: ['#123a5e', '#155a78', '#17808c', '#35a698', '#7cc7a4', '#b9dfb0', '#e3f0c4'],
-    fond: '#fdf3cf', soleil: '#ffffff', nuages: ['#cfe6ea', '#ffffff'],
-    ciel: '#f2fbff', terre: '#8fb7c4', cle: '#fff2d2', ombre: '#06243f', rideau: '#ff5f8f', rideau2: '#ff86ab',
+    fond: '#fff6d6', soleil: '#ffffff', nuages: ['#cfe6ea', '#ffffff'],
+    ciel: '#fbfdf8', terre: '#bcd3cf', cle: '#fff2d2', ombre: '#8cc2c0', rideau: '#ff5f8f',
   },
   { // été : fournaise de fin d'après-midi
     cadres: ['#7c1f50', '#a82a55', '#cf3a52', '#f0563f', '#ff7d4d', '#ffa65c', '#ffcb73'],
     fond: '#fff0b0', soleil: '#ffffff', nuages: ['#ffd9cf', '#ffffff'],
-    ciel: '#fff4e6', terre: '#d79ab8', cle: '#fff0d6', ombre: '#4a0f3a', rideau: '#cf3a52', rideau2: '#f0563f',
+    ciel: '#fff4e6', terre: '#d79ab8', cle: '#fff0d6', ombre: '#c46a86', rideau: '#cf3a52',
   },
 ];
 const E = 17; // demi-étendue des cadres, au centre de chacun
 const PX = 512;
+const teinteOmbre = { value: new T.Color() };
+// L'ombre d'un cadre sur le suivant est teintée, jamais noire.
+const carton = (o) => {
+  const m = matiere(o);
+  m.onBeforeCompile = (s) => {
+    s.uniforms.uOmbre = teinteOmbre;
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uOmbre;')
+      .replace('#include <map_fragment>', '#ifdef USE_MAP\ndiffuseColor.rgb*=mix(uOmbre,vec3(1.),texture2D(map,vMapUv).r);\n#endif');
+  };
+  m.customProgramCacheKey = () => 'carton';
+  return m;
+};
 
 export class Theatre extends T.Group {
   constructor() {
@@ -25,7 +37,7 @@ export class Theatre extends T.Group {
     this.cadres = [];
     this.nuages = [];
     this.saison = 0;
-    this.fond = new T.Mesh(new T.PlaneGeometry(90, 70), matiere({ vertexColors: false }));
+    this.fond = new T.Mesh(new T.PlaneGeometry(90, 70), carton({ vertexColors: false }));
     this.fond.position.z = -12;
     this.soleil = new T.Mesh(decoupe(petales(24, 3.1, 0.35), '#ffffff', 0.08), matiere());
     this.add(this.fond, this.soleil);
@@ -60,7 +72,7 @@ export class Theatre extends T.Group {
       const s = forme([[-60, -60], [60, -60], [60, 60], [-60, 60]]), p = new T.Path();
       trou(p);
       s.holes.push(p);
-      const m = matiere({ map: precedent && this.#ombre(precedent), bumpMap: null });
+      const m = carton({ map: precedent && this.#ombre(precedent) });
       const o = new T.Mesh(decoupe(s, '#ffffff', 0.09, 7), m);
       o.position.set(0, yc, z);
       this.add(o);
@@ -91,7 +103,7 @@ export class Theatre extends T.Group {
     x.translate(PX / 2, PX / 2);
     x.scale(e, -e);
     const decale = { moveTo: (a, b) => x.moveTo(a - 200, b), quadraticCurveTo: (a, b, c, d) => x.quadraticCurveTo(a - 200, b, c - 200, d) };
-    for (const [flou, dx, dy, op] of [[9, 3, 5, 0.5], [30, 6, 10, 0.6]]) {
+    for (const [flou, dx, dy, op] of [[7, 2, 4, 0.55], [24, 4, 7, 0.5]]) {
       x.shadowColor = `rgba(0,0,0,${op})`;
       x.shadowBlur = flou;
       x.shadowOffsetX = 200 * e + dx;
@@ -142,14 +154,18 @@ export class Theatre extends T.Group {
   #rideau() {
     const pan = (sens) => {
       const l = [];
-      for (let i = 0; i < 9; i++) {
-        const s = new T.Shape(), w = 1.15;
-        s.moveTo(0, -9); s.lineTo(w, -9);
-        for (let k = 0; k < 14; k++) s.quadraticCurveTo(w + 0.18, -9 + (k + 0.5) * 1.3, w, -9 + (k + 1) * 1.3);
-        s.lineTo(0, 9.2);
-        const g = decoupe(s, '#ffffff', 0.05);
+      for (let i = 0; i < 11; i++) {
+        const s = new T.Shape(), w = 0.72, n = 22, h = 0.85, y0 = -9.2 - (i % 2) * h * 0.5;
+        s.moveTo(-0.1, y0);
+        s.lineTo(w, y0);
+        for (let k = 0; k < n; k++) s.quadraticCurveTo(w + 0.26, y0 + (k + 0.5) * h, w, y0 + (k + 1) * h);
+        s.lineTo(-0.1, y0 + n * h);
+        const g = decoupe(s, i % 2 ? '#d2cdd6' : '#ffffff', 0.05);
+        // Chaque pli s'assombrit vers le bord du pli de devant.
+        const p = g.attributes.position, c = g.attributes.color;
+        for (let k = 0; i && k < p.count; k++) if (p.getX(k) < 0.1) c.setXYZ(k, c.getX(k) * 0.5, c.getY(k) * 0.42, c.getZ(k) * 0.55);
         if (sens < 0) g.rotateY(Math.PI);
-        l.push(poser(g, [sens * i * 0.95, 0, 0.28 - i * 0.03 + (i % 2) * 0.12]));
+        l.push(poser(g, [sens * i * 0.58, 0, 0.3 - i * 0.06]));
       }
       const m = new T.Mesh(coller(l), matiere({ bumpScale: 1 }));
       m.visible = false;
@@ -177,10 +193,11 @@ export class Theatre extends T.Group {
     this.cadres.forEach((c, k) => {
       c.material.color.set(p.cadres[k]);
     });
+    teinteOmbre.value.set(p.ombre);
     this.fond.material.color.set(p.fond);
     this.soleil.material.color.set(p.soleil);
     this.nuages.forEach((n) => n.children.forEach((m) => { if (m.userData.nuage !== undefined) m.material.color.set(p.nuages[m.userData.nuage]); }));
-    this.pans.forEach((r, k) => r.material.color.set(k ? p.rideau : p.rideau2));
+    this.pans.forEach((r) => r.material.color.set(p.rideau));
   }
 
   avancer() {

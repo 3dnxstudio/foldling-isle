@@ -84,7 +84,7 @@ export class Ile extends T.Group {
           vec2 im=(vIle.xz+${TOUR.toFixed(1)})/${(TOUR * 2).toFixed(1)};
           vec4 mq=texture2D(uMasque,im); float ax=texture2D(uFixe,im).r;
           float fibre=texture2D(bumpMap,vIle.xz*.9).r-.5;
-          float r=max(mq.r,uPlein*1.2-(-vIle.y*.35+.1))+fibre*.16;
+          float r=mq.r+uPlein+fibre*.16;
           float lum=dot(diffuseColor.rgb,vec3(.3,.5,.2));
           vec3 carton=mix(vec3(.30,.28,.37),vec3(.72,.69,.76),clamp(lum*1.3,0.,1.));
           float vivant=smoothstep(.30,.33,r), lisere=smoothstep(.22,.24,r)-vivant;
@@ -183,6 +183,8 @@ export class Ile extends T.Group {
       else { cible.lot.ouvrir(cible.n, 1); this.#tache(cible, 1); }
     }
     this.nombre[id] = Math.min(n, l.length);
+    // Une fois la mousse bien installée, elle gagne d'elle-même les derniers recoins.
+    if (id === 'mousse') this.plein.value = Math.min(1, Math.max(0, n - 22) / 40) * 0.5;
     if (!cible && anime) {
       cible = l[(Math.random() * l.length) | 0];
       this.pousses.push({ ...cible, t: 0.45, duree: 0.85 });
