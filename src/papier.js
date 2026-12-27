@@ -7,6 +7,15 @@ export const temps = { value: 0 };   // temps saccadé, comme une animation imag
 export const vent = { value: 1 };
 export const contreJour = { value: new T.Vector3(0, 0, 1) }; // vers la lampe, dans le repère de la caméra
 
+// Climat : l'automne roussit tout ce qui est vert, l'hiver pose de la neige.
+export const climat = { aut: { value: 0 }, neige: { value: 0 } };
+export const SAISONNER = `uniform float uAut,uNeige;
+vec3 saisonner(vec3 c,float n,float dessus){
+  float v=clamp((c.g-max(c.r,c.b*.6))*6.,0.,1.),l=dot(c,vec3(.35,.5,.15));
+  c=mix(c,mix(vec3(.62,.10,.05),vec3(1.,.50,.07),clamp(l*2.4+n,0.,1.)),v*uAut);
+  return mix(c,vec3(.80,.89,1.),uNeige*clamp(dessus+n,0.,1.));}
+`;
+
 function grain() {
   const c = document.createElement('canvas');
   c.width = c.height = 512;
@@ -72,10 +81,11 @@ export const coller = (...l) => mergeGeometries(l.flat(9), false);
 
 /* ---------- feuilles qui se déplient (instances) ---------- */
 
-const tete = `attribute float pli; attribute vec2 vie; uniform float uTemps, uVent;
+const tete = `varying vec3 vPli; attribute float pli; attribute vec2 vie; uniform float uTemps, uVent;
 vec3 tourne(vec3 p,float a){float c=cos(a),s=sin(a);return vec3(p.x*c+p.z*s,p.y,-p.x*s+p.z*c);}`;
 // vie.x : 0 replié à plat, 1 ouvert (peut dépasser 1 pour le rebond) ; vie.y : graine
 const corps = `
+vPli=vec3(transformed.xy*1.6,transformed.y);
 float ouv=clamp(vie.x,0.,1.), lev=clamp(vie.x*2.2,0.,1.);
 transformed=tourne(transformed,-pli*(1.-ouv*ouv));
 transformed*=vec3(mix(.55,1.,ouv),max(vie.x,.001),mix(.55,1.,ouv))*step(.001,vie.x);
@@ -88,12 +98,15 @@ const deplie = (m, ombre) => {
     s.uniforms.uTemps = temps;
     s.uniforms.uVent = vent;
     s.uniforms.uJour = contreJour;
+    s.uniforms.uAut = climat.aut;
+    s.uniforms.uNeige = climat.neige;
     s.vertexShader = s.vertexShader
       .replace('#include <common>', '#include <common>\n' + tete)
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n' + corps);
     // Le papier mince laisse passer la lumière : les faces à contre-jour s'allument.
     if (!ombre)
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uJour;')
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vPli; uniform vec3 uJour;\n' + SAISONNER)
+        .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb=saisonner(diffuseColor.rgb,(texture2D(bumpMap,vPli.xy*.6).r-.5)*1.6,.2+vPli.z*.8);')
         .replace('#include <opaque_fragment>', `float passe=pow(max(0.,dot(-normal,uJour)),1.4);
           outgoingLight+=diffuseColor.rgb*(diffuseColor.rgb*.75+.1)*passe*.62;\n#include <opaque_fragment>`);
     if (!ombre)

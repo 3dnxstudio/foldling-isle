@@ -84,10 +84,51 @@ export const VARIANTES = {
     arbre(['#ff8f3f', '#ffb14a', '#ffd66b'], 1.05, 5), arbre(VERT, 1.15, 9)],
 };
 
+// Berges du ruisseau : roseaux, galets et nénuphars.
+const roseaux = coller([-0.09, 0, 0.1].map((x, i) => {
+  const h = 0.34 + i * 0.07;
+  return coller(poser(decoupe(forme([[-0.012, 0], [0.012, 0], [0.008, h], [-0.008, h]]), '#4f9a5a', 0.015), [x, 0, i * 0.04]),
+    plier(poser(decoupe(forme([[-0.028, 0], [0.028, 0], [0.028, 0.13], [0, 0.17], [-0.028, 0.13]]), '#a8552e', 0.03), [x, h - 0.08, i * 0.04 - 0.01]), 0),
+    plier(poser(decoupe(eventail(3, 0.13, 0.26, i + 5), '#2fae74', 0.012), [x, 0, i * 0.04]), 0.8 * i));
+}));
+const galets = coller([[0, 0.15, '#8d9bc4'], [0.05, 0.11, '#b9c4e0'], [0.1, 0.07, '#e4e9f5']].map(([y, r, c], i) =>
+  poser(decoupe(petales(5, r * 0.86, r * 0.14), c, 0.05), [i * 0.02, y, 0], [-Math.PI / 2, 0, i])));
+const nenuphar = coller(
+  poser(decoupe(forme([[0, 0], ...[...Array(15)].map((_, i) => [Math.cos(0.3 + i * 0.41) * 0.13, Math.sin(0.3 + i * 0.41) * 0.13])]), '#2fae74', 0.012), [0, 0.05, 0], [-Math.PI / 2, 0, 0]),
+  ...[0, 1, 2].map((i) => plier(poser(decoupe(petales(5, 0.02, 0.055), i ? '#ff86ab' : '#ffd0dd', 0.01), [0, 0.1, 0.0], [-0.9, 0, 0]), i * 2.1)));
+
+export function oiseauPlat() {
+  const aile = [[0, -0.12], [0.34, -0.1], [0.62, 0.02], [0.36, 0.13], [0, 0.16]];
+  return coller(
+    decoupe(forme(aile), '#ffffff', 0.016),
+    decoupe(forme(aile.map(([x, y]) => [-x, y]).reverse()), '#ffffff', 0.016),
+    poser(decoupe(forme([[-0.09, -0.36], [0, -0.3], [0.09, -0.36], [0.055, 0.08], [0, 0.34], [-0.055, 0.08]]), '#ffffff', 0.03), [0, 0, -0.007])).rotateX(Math.PI / 2);
+}
+const luciole = coller(
+  ...[-1, 1].map((k) => poser(decoupe(forme([[0, 0], [0.1, 0.16], [0.09, 0.36], [0, 0.44], [-0.09, 0.36], [-0.1, 0.16]]), '#ffffff', 0.02), [k * 0.05, 0.16, 0], [0, 0, k * -1.05])),
+  poser(decoupe(petales(9, 0.2, 0.06), '#ffb52e', 0.03), [0, -0.1, 0.03]),
+  poser(decoupe(petales(8, 0.12, 0.04), '#fff6cf', 0.03), [0, -0.1, 0.07]),
+  poser(decoupe(forme([[-0.09, 0], [0.09, 0], [0.1, 0.16], [0, 0.26], [-0.1, 0.16]]), '#3d1238', 0.04), [0, 0.04, 0.05]),
+  poser(decoupe(petales(7, 0.07, 0.03), '#7a3a68', 0.03), [0, 0.34, 0.06]));
+const voile = coller(['#8a6cff', '#38c8f0', '#3dea9c'].map((c, i) => {
+  const s = new Shape(), y = 0.5 - i * 0.2;
+  s.moveTo(-0.5, y);
+  s.bezierCurveTo(-0.2, y + 0.35, 0.15, y - 0.3, 0.5, y + 0.1);
+  s.lineTo(0.5, y - 0.22);
+  s.bezierCurveTo(0.15, y - 0.62, -0.2, y + 0.03, -0.5, y - 0.32);
+  return poser(decoupe(s, c, 0.03, 10), [0, 0, i * 0.08]);
+}));
+
 export function oiseau(c) {
   const aile = () => decoupe(forme([[0, 0], [0.42, 0.2], [0.12, 0.34]]), c, 0.014);
   return { aile, corps: decoupe(forme([[-0.05, -0.12], [0.05, -0.12], [0, 0.5]]), c, 0.02) };
 }
+
+VARIANTES.ruisseau = [roseaux, galets, nenuphar];
+export const ICONES = {
+  ...Object.fromEntries(Object.entries(VARIANTES).map(([k, v]) => [k, v[0]])),
+  oiseaux: oiseauPlat().rotateX(0.9), lucioles: luciole, aurore: voile,
+};
 
 // Rameau : une tige et des paires de feuilles, pour border les cadres et pendre sous l'île.
 export function rameau(paires, long, large, graine, c, c2 = c) {

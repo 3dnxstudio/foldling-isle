@@ -4,14 +4,19 @@ import { Ile } from './ile.js';
 import { Theatre, Oiseau, PALETTES } from './theatre.js';
 import { Particules } from './particules.js';
 import { Rendu } from './rendu.js';
-import { temps, vent, contreJour, matiere } from './papier.js';
-import { VARIANTES } from './modeles.js';
+import { temps, vent, contreJour, climat, matiere } from './papier.js';
+import { Nuee, Lucioles, Aurore, Chute } from './vivants.js';
+import { ICONES } from './modeles.js';
 
 export const QUALITES = [
   { nom: 'Haute', dpr: 2, ombre: 2048, chaque: 1, photo: true, ao: true },
   { nom: 'Moyenne', dpr: 1.5, ombre: 1024, chaque: 2, photo: true, ao: false },
   { nom: 'Légère', dpr: 1, ombre: 1024, chaque: 4, photo: false, ao: false },
 ];
+const CONFETTIS = {
+  mousse: ['#17a58d', '#d9ea5c', '#8fcf6c'], fleurs: ['#ff5f8f', '#ffd23f', '#fff'], buissons: ['#ffb14a', '#f0563f', '#ffd66b'], arbres: ['#ffb7cb', '#45bb84', '#ffd23f'],
+  ruisseau: ['#2f7fe0', '#8fd0ff', '#fff'], oiseaux: ['#fff', '#ffd23f', '#ff86ab'], lucioles: ['#ffd23f', '#fff6cf', '#ffb14a'], aurore: ['#3dffa8', '#38c8f0', '#a04cff'],
+};
 const calme = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const sature = (x) => Math.min(1, Math.max(0, x));
 
@@ -39,12 +44,18 @@ export class Scene {
     this.theatre = new Theatre();
     this.particules = new Particules();
     this.s.add(this.ciel, this.cle, this.ile, this.theatre, this.particules);
-    this.oiseaux = ['#ffffff', '#ffd23f'].map((c) => { const o = new Oiseau(c); o.scale.setScalar(0.75); o.visible = false; this.s.add(o); return o; });
+    this.nuee = new Nuee();
+    this.lucioles = new Lucioles();
+    this.aurore = new Aurore();
+    this.chute = new Chute();
+    this.ile.add(this.lucioles);
+    this.s.add(this.nuee, this.aurore, this.chute);
     this.visiteur = new Oiseau('#ff5f8f');
     this.visiteur.scale.setScalar(1.35);
     this.visiteur.visible = false;
     this.s.add(this.visiteur);
     this.prochain = 55;
+    this.vue = 0;
     this.rot = { v: 0.22, vit: 0, zoom: 1, cible: 1 };
     this.t = 0;
     this.images = 0;
@@ -62,8 +73,8 @@ export class Scene {
     this.r.setPixelRatio(1);
     this.r.setSize(taille, taille, false);
     this.r.setClearColor(0, 0);
-    for (const id in VARIANTES) {
-      const o = new T.Mesh(VARIANTES[id][0], matiere());
+    for (const id in ICONES) {
+      const o = new T.Mesh(ICONES[id], matiere());
       const b = new T.Box3().setFromBufferAttribute(o.geometry.attributes.position);
       const m = b.getCenter(new T.Vector3()), r = b.getSize(new T.Vector3()).length() / 2;
       c.position.copy(m).add(new T.Vector3(0.25, 0.42, 1).normalize().multiplyScalar((r / Math.sin((25 * Math.PI) / 360)) * 0.92));
@@ -111,13 +122,20 @@ export class Scene {
     this.r.shadowMap.needsUpdate = true;
   }
 
-  saison(i) {
-    const p = PALETTES[i];
-    this.theatre.habiller(i);
-    this.ciel.color.set(p.ciel);
-    this.ciel.groundColor.set(p.terre);
-    this.cle.color.set(p.cle);
-    this.oiseaux.forEach((o) => { o.visible = i > 0; });
+  saison(i, net = true) {
+    this.vue = i;
+    this.theatre.habiller(i, net);
+    if (net) this.#climat(1);
+  }
+  #climat(k) {
+    const p = PALETTES[this.vue], c = new T.Color(), vers = (o, x) => { o.value += (x - o.value) * k; };
+    this.ciel.color.lerp(c.set(p.ciel), k);
+    this.ciel.groundColor.lerp(c.set(p.terre), k);
+    this.cle.color.lerp(c.set(p.cle), k);
+    this.ciel.intensity += (p.jour - this.ciel.intensity) * k;
+    this.cle.intensity += (p.soleil - this.cle.intensity) * k;
+    vers(climat.aut, p.aut);
+    vers(climat.neige, p.neige);
   }
 
   // Rideau fermé, on change le décor, rideau ouvert sur la nouvelle saison.
@@ -165,7 +183,7 @@ export class Scene {
   #zoom(k) { this.rot.cible = Math.min(1.75, Math.max(1, this.rot.cible * k)); }
 
   #toucher(x, y) {
-    if (this.scenette) return;
+    if (this.scenette || this.final || this.tourne) return;
     const ray = new T.Raycaster();
     ray.setFromCamera(new T.Vector2((x / innerWidth) * 2 - 1, 1 - (y / innerHeight) * 2), this.camera);
     if (this.visiteur.visible && ray.ray.distanceToPoint(this.visiteur.position) < 0.65) {
@@ -193,17 +211,67 @@ export class Scene {
   }
 
   pousser(id, n, anime) {
-    const c = this.ile.pousser(id, n, anime);
-    if (!anime || !c) return;
-    const p = this.ile.localToWorld(new T.Vector3(c.p.x, c.p.y + 0.2, c.p.z));
-    const teintes = { mousse: ['#17a58d', '#d9ea5c', '#8fcf6c'], fleurs: ['#ff5f8f', '#ffd23f', '#fff'], buissons: ['#ffb14a', '#f0563f', '#ffd66b'], arbres: ['#ffb7cb', '#45bb84', '#ffd23f'] };
-    this.particules.confettis(p, teintes[id], id === 'arbres' ? 30 : 13);
+    let p = null;
+    if (id === 'oiseaux') this.nuee.count = Math.min(n, this.nuee.vols.length);
+    else if (id === 'lucioles') this.lucioles.regler(n);
+    else if (id === 'aurore') this.aurore.regler(n);
+    else {
+      const c = this.ile.pousser(id, n, anime);
+      if (c) p = this.ile.localToWorld(new T.Vector3(c.p.x, c.p.y + 0.2, c.p.z));
+    }
+    if (anime) this.particules.confettis(p ?? this.#source(id), CONFETTIS[id], id === 'arbres' || id === 'aurore' ? 30 : 13);
   }
-  luire(id) { // un éclat de lumière part d'une plante vers le compteur
-    const n = this.ile.nombre[id];
-    if (!n) return;
-    const { p } = this.ile.lots[id][(Math.random() * n) | 0];
-    this.particules.eclat(this.ile.localToWorld(new T.Vector3(p.x, p.y + 0.25, p.z)), this.compteur(), '#fff1a8', 0.8);
+  vider() {
+    this.ile.vider();
+    for (const id of ['oiseaux', 'lucioles', 'aurore']) this.pousser(id, 0, false);
+    this.aurore.force = 0;
+  }
+  // Un point du monde d'où cet élément donne sa lumière.
+  #source(id) {
+    if (id === 'oiseaux') return this.nuee.place(Math.floor(Math.random() * Math.max(1, this.nuee.count)), this.t, this.camera.aspect < 1 ? 0.62 : 1).clone();
+    if (id === 'aurore') return new T.Vector3((Math.random() - 0.5) * (this.camera.aspect < 1 ? 3 : 8), 2.4 + Math.random(), -5);
+    if (id === 'lucioles') return this.ile.localToWorld(new T.Vector3((Math.random() - 0.5) * 4, 0.8 + Math.random() * 1.2, (Math.random() - 0.5) * 4));
+    const n = this.ile.nombre[id], { p } = this.ile.lots[id][(Math.random() * n) | 0];
+    return this.ile.localToWorld(new T.Vector3(p.x, p.y + 0.25, p.z));
+  }
+  luire(id) { this.particules.eclat(this.#source(id), this.compteur(), '#fff1a8', 0.8); }
+
+  // Final : les quatre saisons défilent sous l'aurore, puis l'hiver revient.
+  defiler(aChaque) {
+    this.aurore.regler(Math.max(10, this.aurore.n ?? 0));
+    this.aurore.force = 0.7;
+    return new Promise((fin) => { this.final = { t: 0, k: -1, fin, aChaque }; });
+  }
+  #defiler(d) {
+    const f = this.final, k = Math.floor((f.t += d) / 4.5);
+    if (k !== f.k) {
+      f.k = k;
+      if (k > 4) { this.final = null; f.fin(); return; }
+      const i = Math.min(3, k);
+      this.saison(i, false);
+      if (k < 4) f.aChaque(i);
+      for (let i = 0; i < 3; i++) this.particules.confettis(new T.Vector3((i - 1) * 1.6, 2.2, 0.8), ['#ff5f8f', '#ffd23f', '#45bb84', '#7a5cff', '#fff'], 34);
+    }
+  }
+  // Carte postale : l'image du moment, dans une marge de papier blanc signée.
+  photo() {
+    this.rendu.dessiner(this.s, this.camera);
+    const { width: L, height: H } = this.canvas, m = Math.round(Math.min(L, H) * 0.045), pied = m * 2.4;
+    const c = document.createElement('canvas');
+    c.width = L + m * 2;
+    c.height = H + m + pied;
+    const x = c.getContext('2d');
+    x.fillStyle = '#fff';
+    x.fillRect(0, 0, c.width, c.height);
+    x.drawImage(this.canvas, m, m);
+    x.fillStyle = '#3d1238';
+    x.textBaseline = 'middle';
+    x.font = `${m * 0.95}px Chango`;
+    x.fillText("L'île qui renaît", m, H + m + pied / 2);
+    x.font = `800 ${m * 0.7}px Grandstander`;
+    x.textAlign = 'right';
+    x.fillText('3DNX Studio', c.width - m, H + m + pied / 2);
+    return new Promise((r) => c.toBlob(r, 'image/png'));
   }
 
   avancer(dt) {
@@ -211,6 +279,7 @@ export class Scene {
     const t = this.t, d = Math.min(dt, 0.05);
     temps.value = Math.floor(t * 12) / 12;
     const r = this.rot;
+    if (this.tourne) r.v += d * 0.12;
     r.v += r.vit * d;
     r.vit *= Math.exp(-d * 3.2);
     r.zoom += (r.cible - r.zoom) * Math.min(1, d * 7);
@@ -222,14 +291,14 @@ export class Scene {
     this.camera.lookAt(this.vise);
     this.ile.avancer(Math.min(dt, 0.1));
     this.particules.avancer(d);
-    this.theatre.avancer();
-    this.oiseaux.forEach((o, i) => {
-      const a = t * (0.32 + i * 0.05) + i * 2.6, l = this.camera.aspect < 1 ? 2.3 : 3.7;
-      o.position.set(Math.cos(a) * l, 2.5 + i * 0.35 + Math.sin(a * 2) * 0.25, Math.sin(a) * 1.9 + 0.2);
-      o.rotation.y = -a + Math.PI;
-      o.battre(temps.value + i);
-    });
-    if (!this.scenette && t > this.prochain) {
+    this.theatre.avancer(d);
+    const etroit = this.camera.aspect < 1;
+    this.#climat(1 - Math.exp(-d * 2.2));
+    this.nuee.avancer(t, etroit ? 0.62 : 1);
+    this.lucioles.avancer(t);
+    this.aurore.avancer(d, etroit, this.vue);
+    this.chute.avancer(t, d, this.vue, etroit);
+    if (!this.scenette && !this.final && !this.tourne && t > this.prochain) {
       const v = this.visiteur, u = (t - this.prochain) / 13, l = this.camera.aspect < 1 ? 3.6 : 6.4;
       v.visible = u < 1;
       v.position.set(-l + 2 * l * u, 2.0 + Math.sin(u * 9) * 0.45, 2.1);
@@ -238,6 +307,7 @@ export class Scene {
       if (u >= 1) this.prochain = t + 70 + Math.random() * 40;
     }
     if (this.scenette) this.#jouer(d);
+    if (this.final) this.#defiler(d);
     if (this.images++ % QUALITES[this.q].chaque === 0) this.r.shadowMap.needsUpdate = true;
     // Pendant l'entracte, le rideau passe devant l'objectif : toute l'image reste nette.
     this.rendu.net += ((this.scenette ? 0 : 1) - this.rendu.net) * Math.min(1, d * 4);

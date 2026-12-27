@@ -1,8 +1,9 @@
 // Tout le son est fabriqué dans le navigateur : lames de bois, froissements et nappe.
-const GAMMES = [[261.63, 293.66, 329.63, 392, 440], [293.66, 329.63, 369.99, 440, 493.88]];
+const GAMMES = [[261.63, 293.66, 329.63, 392, 440], [293.66, 329.63, 369.99, 440, 493.88],
+  [220, 261.63, 293.66, 329.63, 392], [246.94, 293.66, 329.63, 369.99, 440]]; // automne et hiver en mineur
 
 export class Son {
-  constructor() { this.actif = true; this.saison = 0; this.vie = [0, 0, 0, 0]; this.pas = 0; }
+  constructor() { this.actif = true; this.saison = 0; this.vie = Array(8).fill(0); this.pas = 0; }
 
   demarrer() { // les navigateurs exigent un geste du joueur
     if (this.c) { if (this.c.state === 'suspended' && this.actif) this.c.resume(); return; }
@@ -68,7 +69,7 @@ export class Son {
     s.start(t, Math.random() * 0.5, duree + 0.05);
   }
   touche() { this.serie = ((this.serie ?? -1) + 1) % 8; this.note([0, 2, 4, 5, 7, 5, 4, 2][this.serie], 1, 0.16); this.froisser(0.05, 0.07, 4200); }
-  achat(i) { this.froisser(0.2, 0.2 + i * 0.07, 3000 - i * 450); const t = this.c?.currentTime ?? 0; [0, 2, 4].forEach((n, k) => this.note(n + i, 1, 0.13, t + k * 0.07)); }
+  achat(i) { this.froisser(0.2, 0.2 + i * 0.05, 3000 * 0.8 ** i); const t = this.c?.currentTime ?? 0; [0, 2, 4].forEach((n, k) => this.note(n + i, 1, 0.13, t + k * 0.07)); }
   palier() { const t = this.c?.currentTime ?? 0; [0, 2, 4, 5, 7, 9].forEach((n, k) => this.note(n, 1, 0.14, t + k * 0.08, 1.6)); }
   refus() { this.froisser(0.07, 0.1, 700); }
   rideau() { this.froisser(0.32, 1.5, 1300); }
@@ -79,11 +80,15 @@ export class Son {
     const pas = 0.29;
     if (this.suite < this.c.currentTime) this.suite = this.c.currentTime + 0.05;
     while (this.suite < this.c.currentTime + 0.35) {
-      const p = this.pas++, t = this.suite, [m, f, b, a] = this.vie, acc = [0, 3, 1, 4][Math.floor(p / 16) % 4];
+      const p = this.pas++, t = this.suite, [m, f, b, a, r, o, l, v] = this.vie, acc = [0, 3, 1, 4][Math.floor(p / 16) % 4];
       if (m && p % 16 === 0) [0, 2, 4].forEach((n) => this.note(acc + n, 0.5, 0.045, t, 4.2));
       if (f && Math.random() < Math.min(0.5, 0.14 + f * 0.01)) this.note(acc + [0, 2, 4, 5, 7][(Math.random() * 5) | 0], 1, 0.045, t, 1.3);
       if (b && [0, 6, 10].includes(p % 16)) this.note(acc, 0.25, 0.1, t, 1.2);
       if (a && p % 4 === 2) this.note(acc + [7, 5, 4, 2][Math.floor(p / 4) % 4], 1, 0.05, t, 0.7);
+      if (r && p % 2 && Math.random() < 0.55) this.note([5, 7, 9, 6][p % 4] + (Math.random() * 3 | 0), 1, 0.018, t, 0.28); // gouttes
+      if (o && p % 32 === 20) [0, 1, 0].forEach((n, k) => this.note(acc + n, 4, 0.016, t + k * 0.09, 0.16)); // deux notes d'oiseau
+      if (l && Math.random() < 0.13) this.note(acc + [0, 2, 4][(Math.random() * 3) | 0], 4, 0.02, t, 1.8);
+      if (v && p % 32 === 0) [0, 4, 7].forEach((n) => this.note(acc + n, 0.25, 0.06, t, 8));
       this.suite += pas;
     }
   }

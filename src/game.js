@@ -5,6 +5,10 @@ export const ELEMENTS = [
   { id: 'fleurs', nom: 'Fleurs', saison: 0 },
   { id: 'buissons', nom: 'Buissons', saison: 1 },
   { id: 'arbres', nom: 'Arbres', saison: 1 },
+  { id: 'ruisseau', nom: 'Ruisseau', saison: 2 },
+  { id: 'oiseaux', nom: 'Oiseaux', saison: 2 },
+  { id: 'lucioles', nom: 'Lucioles', saison: 3 },
+  { id: 'aurore', nom: 'Aurore', saison: 3 },
 ].map((e, i) => ({ ...e, cout: 10 * 9 ** i, prod: 0.12 * 6 ** i }));
 
 export const SAISONS = [
@@ -14,8 +18,7 @@ export const SAISONS = [
   { id: 'hiver', nom: 'Hiver', offrande: 1195742250 },
 ];
 
-// Le prototype s'arrête à l'été : les saisons suivantes sont affichées mais fermées.
-export const DERNIERE_SAISON = 1;
+export const DERNIERE_SAISON = SAISONS.length - 1; // son offrande lève le rideau final
 
 export const CROISSANCE = 1.15;
 export const PALIERS = [10, 25, 50, 100];
@@ -28,6 +31,7 @@ export const nouvellePartie = () => ({
   possede: ELEMENTS.map(() => 0),
   touches: 0,
   temps: 0,
+  fini: false,
 });
 
 export const multiplicateur = (s) => 2 ** s.saison;
@@ -45,7 +49,7 @@ export const estOuvert = (s, i) =>
 export function avancer(s, dt) {
   const gain = production(s) * dt;
   s.lumiere += gain;
-  s.temps += dt;
+  if (!s.fini) s.temps += dt;
   return gain;
 }
 
@@ -68,12 +72,13 @@ export function acheter(s, i) {
 export const offrandeVisible = (s) =>
   ELEMENTS.every((e, i) => e.saison > s.saison || s.possede[i] > 0);
 export const peutOffrir = (s) =>
-  s.saison < DERNIERE_SAISON && offrandeVisible(s) && s.lumiere >= SAISONS[s.saison].offrande;
+  !s.fini && offrandeVisible(s) && s.lumiere >= SAISONS[s.saison].offrande;
 
 export function offrir(s) {
   if (!peutOffrir(s)) return false;
   s.lumiere -= SAISONS[s.saison].offrande;
-  s.saison++;
+  if (s.saison < DERNIERE_SAISON) s.saison++;
+  else s.fini = true;
   return true;
 }
 
@@ -91,26 +96,38 @@ export function gainSuivant(s, i) {
 }
 
 // Objectifs, dans l'ordre. Ils se déduisent de la partie : rien de plus à sauvegarder.
-const planter = (i, but, texte) => ({ texte, but, ou: i, fait: (s) => s.possede[i] });
+const planter = (i, but, texte) => ({ saison: ELEMENTS[i].saison, texte, but, ou: i, fait: (s) => s.possede[i] });
+const offrande = (saison, texte, pret) =>
+  ({ saison, texte, pret, but: SAISONS[saison].offrande, ou: 'offre', fait: (s) => s.lumiere });
 export const OBJECTIFS = [
-  { texte: "Touche l'île pour récolter 10 lumières", but: 10, ou: 'ile', fait: (s) => (s.possede[0] ? 10 : s.lumiere) },
+  { saison: 0, texte: "Touche l'île pour récolter 10 lumières", but: 10, ou: 'ile', fait: (s) => (s.possede[0] ? 10 : s.lumiere) },
   planter(0, 1, 'Dépense ta lumière : plante de la mousse'),
   planter(0, 5, 'Plante 5 mousses : elles récoltent toutes seules'),
   planter(1, 1, 'Fais pousser ta première fleur'),
   planter(0, 10, '10 mousses, et leur récolte double'),
   planter(1, 10, '10 fleurs, et leur récolte double'),
-  { texte: "Réunis assez de lumière pour faire venir l'été", but: SAISONS[0].offrande, pret: "Tout est prêt : lève le rideau sur l'été", ou: 'offre', fait: (s) => s.lumiere },
+  offrande(0, "Réunis assez de lumière pour faire venir l'été", "Tout est prêt : lève le rideau sur l'été"),
   planter(2, 1, "L'été est là ! Plante un premier buisson"),
   planter(3, 1, 'Fais pousser ton premier arbre'),
   planter(2, 10, '10 buissons, et leur récolte double'),
   planter(3, 10, '10 arbres, et leur récolte double'),
+  offrande(1, "Réunis assez de lumière pour faire venir l'automne", "Tout est prêt : lève le rideau sur l'automne"),
+  planter(4, 1, "L'automne ramène la pluie : gonfle le ruisseau"),
+  planter(5, 1, 'Fais revenir un premier oiseau'),
+  planter(4, 10, 'Agrandis 10 fois le ruisseau, et sa récolte double'),
+  planter(5, 10, '10 oiseaux, et leur récolte double'),
+  offrande(2, "Réunis assez de lumière pour faire venir l'hiver", "Tout est prêt : lève le rideau sur l'hiver"),
+  planter(6, 1, 'La nuit est tombée : allume des lucioles'),
+  planter(7, 1, "Tends un premier voile d'aurore"),
+  planter(6, 10, 'Allume 10 fois des lucioles, et leur récolte double'),
+  planter(7, 10, "10 voiles d'aurore, et leur récolte double"),
+  offrande(3, "Réunis assez de lumière pour réveiller toute l'île", 'Tout est prêt : lève le rideau final'),
 ];
-const OBJECTIFS_ETE = 7; // les objectifs du printemps sont acquis une fois l'été venu
 export function objectif(s) {
-  const i = OBJECTIFS.findIndex((o, k) => (k >= OBJECTIFS_ETE || !s.saison) && (o.ou === 'offre' || o.fait(s) < o.but));
-  if (i < 0) return null;
+  if (s.fini) return null;
+  // Changer de saison valide tout ce qui précède ; l'offrande reste l'objectif jusqu'au lever du rideau.
+  const i = OBJECTIFS.findIndex((o) => o.saison >= s.saison && (o.ou === 'offre' || o.fait(s) < o.but));
   const o = OBJECTIFS[i], valeur = o.fait(s);
-  // L'offrande reste l'objectif tant que le rideau n'est pas levé, même avec assez de lumière.
   return { ...o, i, valeur, texte: o.pret && valeur >= o.but ? o.pret : o.texte };
 }
 
@@ -130,6 +147,7 @@ export function valider(brut) {
   s.possede = ELEMENTS.map((_, i) => Math.min(1000, Math.floor(nb(brut.possede?.[i]))));
   s.touches = Math.floor(nb(brut.touches));
   s.temps = nb(brut.temps);
+  s.fini = brut.fini === true && s.saison === DERNIERE_SAISON;
   return s;
 }
 

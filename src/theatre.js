@@ -9,11 +9,25 @@ export const PALETTES = [
     cadres: ['#123a5e', '#155a78', '#17808c', '#35a698', '#7cc7a4', '#b9dfb0', '#e3f0c4'],
     fond: '#fff6d6', nuages: ['#cfe6ea', '#ffffff'],
     ciel: '#fbfdf8', terre: '#bcd3cf', cle: '#fff2d2', ombre: '#8cc2c0', rideau: '#ff5f8f', monts: ['#d3ead9', '#a9d8c4', '#74bfae', '#459f98'], astre: ['#ffe9a3', '#fff6d2', '#ffffff'], rayon: '#fff3c4',
+    jour: 1.95, soleil: 2.3, aut: 0, neige: 0,
   },
-  { // été : fournaise de fin d'après-midi
-    cadres: ['#7c1f50', '#a82a55', '#cf3a52', '#f0563f', '#ff7d4d', '#ffa65c', '#ffcb73'],
-    fond: '#fff0b0', nuages: ['#ffd9cf', '#ffffff'],
-    ciel: '#fff4e6', terre: '#d79ab8', cle: '#fff0d6', ombre: '#c46a86', rideau: '#cf3a52', monts: ['#ffcf9a', '#ffab7a', '#f5806a', '#d95a66'], astre: ['#ffb14a', '#ffd66b', '#fff4c9'], rayon: '#ffdf9a',
+  { // été : bougainvilliers sur un ciel turquoise
+    cadres: ['#7a1452', '#b01f63', '#e03a72', '#ff6a7c', '#ff9a78', '#ffc270', '#ffe08a'],
+    fond: '#a9efe6', nuages: ['#ffe0e6', '#ffffff'],
+    ciel: '#fff6ea', terre: '#e6a9bd', cle: '#fff0cf', ombre: '#d9728f', rideau: '#e03a72', monts: ['#8fe3de', '#5ccbd2', '#2fa9c4', '#1f86b0'], astre: ['#ffb52e', '#ffd84f', '#fff6c4'], rayon: '#fff0b0',
+    jour: 2.05, soleil: 2.45, aut: 0, neige: 0,
+  },
+  { // automne : sous-bois de rouille et d'or
+    cadres: ['#3a1a35', '#5f2333', '#8f3228', '#bf4c22', '#df7626', '#eda244', '#f6cb7c'],
+    fond: '#ffe2a8', nuages: ['#e9c9b8', '#fff1e0'],
+    ciel: '#fff0dc', terre: '#cf9a8c', cle: '#ffdfae', ombre: '#b8705a', rideau: '#bf4c22', monts: ['#f3bd7c', '#dd9159', '#b8674e', '#8a4650'], astre: ['#ff8f3f', '#ffb861', '#ffe7ae'], rayon: '#ffd08a',
+    jour: 1.85, soleil: 2.2, aut: 0.85, neige: 0,
+  },
+  { // hiver : nuit claire, lune de papier
+    cadres: ['#0b1036', '#151c56', '#223078', '#36509e', '#5b7cc2', '#8fb0e0', '#c4dbf5'],
+    fond: '#1b2c74', nuages: ['#7f97cf', '#c9d8f4'],
+    ciel: '#b9cdfb', terre: '#5a62a8', cle: '#d5e4ff', ombre: '#5f74b4', rideau: '#223078', monts: ['#4a66b4', '#6d8bcd', '#9ab6e6', '#cfe0f7'], astre: ['#6f8fdc', '#b9cdf6', '#f7f6e6'], rayon: '#7f9cf0',
+    jour: 1.45, soleil: 1.5, aut: 0.1, neige: 0.92,
   },
 ];
 const E = 17; // demi-étendue des cadres, au centre de chacun
@@ -276,23 +290,25 @@ export class Theatre extends T.Group {
     });
   }
 
-  habiller(i) {
+  // Donne ses couleurs à une saison. Sans `net`, elles glissent de l'une à l'autre.
+  habiller(i, net = true) {
     this.saison = i;
-    const p = PALETTES[i];
-    this.cadres.forEach((c, k) => {
-      c.material.color.set(p.cadres[k]);
-    });
-    teinteOmbre.value.set(p.ombre);
-    this.fond.material.color.set(p.fond);
-    this.soleil.children.forEach((m, k) => m.material.color.set(p.astre[k]));
-    this.monts.forEach((m, k) => m.material.color.set(p.monts[k]));
-    this.faisceaux.forEach((m) => m.material.color.set(p.rayon));
-    this.poussieres.material.color.set(p.rayon);
-    this.nuages.forEach((n) => n.children.forEach((m) => { if (m.userData.nuage !== undefined) m.material.color.set(p.nuages[m.userData.nuage]); }));
-    this.pans.forEach((r) => r.material.color.set(p.rideau));
+    const p = PALETTES[i], v = [];
+    v.push([teinteOmbre.value, p.ombre], [this.fond.material.color, p.fond]);
+    this.cadres.forEach((c, k) => v.push([c.material.color, p.cadres[k]]));
+    this.soleil.children.forEach((m, k) => v.push([m.material.color, p.astre[k]]));
+    this.monts.forEach((m, k) => v.push([m.material.color, p.monts[k]]));
+    this.faisceaux.forEach((m) => v.push([m.material.color, p.rayon]));
+    v.push([this.poussieres.material.color, p.rayon]);
+    this.nuages.forEach((n) => n.children.forEach((m) => { if (m.userData.nuage !== undefined) v.push([m.material.color, p.nuages[m.userData.nuage]]); }));
+    this.pans.forEach((r) => v.push([r.material.color, p.rideau]));
+    this.teintes = v.map(([c, h]) => [c, new T.Color(h)]);
+    if (net) this.teintes.forEach(([c, h]) => c.copy(h));
   }
 
-  avancer() {
+  avancer(dt) {
+    const k = 1 - Math.exp(-dt * 2.2);
+    this.teintes?.forEach(([c, h]) => c.lerp(h, k));
     const t = temps.value;
     this.soleil.children.forEach((m, i) => { m.rotation.z = t * [0.05, -0.035, 0.02][i]; });
     this.faisceaux.forEach((m, i) => { m.material.opacity = 0.17 + 0.07 * Math.sin(t * 0.5 + i * 2.1); });

@@ -60,6 +60,14 @@ const actions = {
     son.rideau();
     const i = partie.saison;
     ui.cacher(true);
+    if (partie.fini) {
+      await scene.defiler((k) => { son.saison = k; ui.saison(k); son.palier(); });
+      ui.montrer(partie);
+      ui.cacher(false);
+      enTransition = false;
+      ui.finir(partie);
+      return;
+    }
     await scene.changerSaison(i,
       () => { son.saison = i; ui.saison(i); ui.entracte(G.SAISONS[i].nom); son.palier(); },
       () => { ui.finEntracte(); son.rideau(); });
@@ -77,6 +85,23 @@ const actions = {
   },
   recommencer() { installer(G.nouvellePartie()); ui.raconter(); },
   histoireLue() { reglages.vu = true; son.demarrer(); son.palier(); sauver(); },
+  habiller(i) { son.saison = i; son.froisser(); ui.saison(i); scene.saison(i, false); },
+  contempler(oui) { scene.tourne = oui; },
+  async photo() {
+    son.palier();
+    const image = await scene.photo();
+    const fichier = new File([image], 'ile-qui-renait.png', { type: 'image/png' });
+    // Au téléphone, la feuille de partage permet d'enregistrer dans les photos.
+    if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [fichier] })) {
+      try { await navigator.share({ files: [fichier] }); return; }
+      catch (e) { if (e.name === 'AbortError') return; }
+    }
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(image);
+    a.download = fichier.name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  },
   objectifAtteint() { son.palier(); },
 };
 
@@ -85,7 +110,7 @@ const ui = new Interface(document.getElementById('ui'), icones, actions, reglage
 
 function installer(p) {
   partie = p;
-  scene.ile.vider();
+  scene.vider();
   G.ELEMENTS.forEach((e, i) => scene.pousser(e.id, p.possede[i], false));
   scene.saison(p.saison);
   if (p.saison > 0) scene.ile.eau.value = 1;

@@ -73,3 +73,13 @@ const fleurs = semer(60, 0.23, 33, (x, z) => loin(arbres, 0.28)(x, z) && loin(bu
 const mousse = semer(90, 0.19, 44, (x, z) => loin(arbres, 0.18)(x, z) && loin(fleurs, 0.1)(x, z));
 export const PLACES = { mousse, fleurs, buissons, arbres };
 for (const k in PLACES) PLACES[k] = devantDabord(PLACES[k]);
+// Berges : roseaux et galets de part et d'autre, nénuphars sur l'eau (un sur trois).
+{
+  const g = alea(77);
+  PLACES.ruisseau = [...Array(27)].map((_, i) => {
+    const u = 0.1 + 0.84 * ((i * 0.618) % 1), p = RUISSEAU.getPoint(u), t = RUISSEAU.getTangent(u);
+    const d = i % 3 === 2 ? (g() - 0.5) * 0.12 : (0.21 + 0.05 * u + g() * 0.05) * (i % 2 ? 1 : -1);
+    const x = p.x - t.z * d, z = p.z + t.x * d;
+    return { x, z, y: sol(x, z), taille: 0.8 + g() * 0.4, angle: g() * Math.PI * 2, k: g() };
+  });
+}

@@ -2,7 +2,7 @@
 import * as G from './game.js';
 
 const el = (h) => { const t = document.createElement('template'); t.innerHTML = h.trim(); return t.content.firstChild; };
-const TEINTES = ['#8fcf6c', '#ffb7cb', '#ffb14a', '#45bb84'];
+const TEINTES = ['#8fcf6c', '#ffb7cb', '#ffb14a', '#45bb84', '#8fd0ff', '#ffd66b', '#c9b4ff', '#7de8c3'];
 // Éclat de lumière : la même fleur de papier jaune que celle qui jaillit de l'île.
 const LUEUR = `<svg class="lueur" viewBox="-12 -12 24 24" aria-hidden="true"><path d="M0-11C5-9 5-5 3.5-3.5 5-5 9-5 11 0 9 5 5 5 3.5 3.5 5 5 5 9 0 11-5 9-5 5-3.5 3.5-5 5-9 5-11 0-9-5-5-5-3.5-3.5-5-5-5-9 0-11Z" fill="#ffc21a"/><circle r="3.6" fill="#fff6cf"/></svg>`;
 const FANIONS = ['#17a58d', '#ff8f3f', '#a82a55', '#1c4f9c'];
@@ -33,10 +33,13 @@ export class Interface {
     });
     this.offre = el(`<button type="button" class="offre" hidden><span><b></b><i></i></span></button>`);
     this.offre.onclick = () => this.a.offrir();
-    this.bas.append(this.offre);
+    this.repos = el('<button type="button" class="offre repos" hidden><span><b>Contempler l\'île</b><i>Saisons et photo</i></span></button>');
+    this.repos.onclick = () => this.contempler(true);
+    this.bas.append(this.offre, this.repos);
     this.fanions.querySelector('button').onclick = () => this.menu();
     this.#menu();
     this.#histoire(icones);
+    this.#fin();
   }
 
   // Un appui achète, un appui prolongé achète en série.
@@ -58,7 +61,7 @@ export class Interface {
   montrer(s) {
     this.compteur.querySelector('b').textContent = G.nombre(s.lumiere);
     const p = G.production(s);
-    this.compteur.querySelector('span').textContent = p ? `lumières, +${G.nombre(p)}/s` : 'lumières';
+    this.compteur.querySelector('span').innerHTML = p ? `<em>lumières, </em>+${G.nombre(p)}/s` : 'lumières';
     this.conseil.classList.toggle('parti', s.touches > 4 || s.possede[0] > 0);
     this.cartes.forEach(({ c, prix, gain, n, t }, i) => {
       const ouvert = G.estOuvert(s, i) && (s.possede[i] > 0 || i > 0 || s.lumiere >= 4);
@@ -75,16 +78,18 @@ export class Interface {
       c.classList.toggle('pret', s.lumiere >= cout);
       c.setAttribute('aria-label', `${G.ELEMENTS[i].nom}, ${nb} sur l'île, prix ${G.nombre(cout)} lumières, rapporte ${plus} par seconde${pal ? `, production doublée à ${pal}` : ''}`);
     });
+    const visibles = this.cartes.filter(({ c }) => !c.hidden).length;
+    this.bas.classList.toggle('deux-rangs', visibles > 4);
+    this.bas.classList.toggle('par-trois', visibles === 5 || visibles === 6);
     this.#objectif(s);
-    const fin = s.saison >= G.DERNIERE_SAISON, vu = G.offrandeVisible(s), cout = G.SAISONS[s.saison].offrande;
+    const final = s.saison === G.DERNIERE_SAISON, vu = !s.fini && G.offrandeVisible(s), cout = G.SAISONS[s.saison].offrande;
     this.offre.hidden = !vu;
+    this.repos.hidden = !s.fini;
     if (vu) {
-      const suivante = G.SAISONS[s.saison + 1].nom.toLowerCase(), art = /^[aéh]/.test(suivante) ? "l'" : 'le ';
-      this.offre.querySelector('b').textContent = fin ? "L'automne arrive bientôt" : `Lever le rideau sur ${art}${suivante}`;
-      this.offre.querySelector('i').textContent = fin ? 'Le prototype s\'arrête ici' : `${G.nombre(Math.min(s.lumiere, cout))} sur ${G.nombre(cout)} lumières`;
-      this.offre.style.setProperty('--p', fin ? 0 : Math.min(1, s.lumiere / cout));
+      this.offre.querySelector('b').textContent = final ? 'Lever le rideau final' : `Lever le rideau sur l'${G.SAISONS[s.saison + 1].nom.toLowerCase()}`;
+      this.offre.querySelector('i').textContent = `${G.nombre(Math.min(s.lumiere, cout))} sur ${G.nombre(cout)} lumières`;
+      this.offre.style.setProperty('--p', Math.min(1, s.lumiere / cout));
       this.offre.classList.toggle('pret', G.peutOffrir(s));
-      this.offre.disabled = fin;
     }
   }
 
@@ -117,6 +122,7 @@ export class Interface {
   saison(i) {
     this.cle = undefined;
     document.documentElement.dataset.saison = G.SAISONS[i].id;
+    [...this.contemplation.querySelectorAll('button')].forEach((b, k) => b.classList.toggle('ici', k === i));
     [...this.fanions.querySelectorAll('li')].forEach((l, k) => { l.classList.toggle('ici', k === i); l.classList.toggle('plus-tard', k > i); });
   }
   envol(x, y, texte, gros) {
@@ -144,6 +150,40 @@ export class Interface {
     const t = this.titre;
     t.classList.add('sort');
     setTimeout(() => t.remove(), 600);
+  }
+
+  // Fin de partie : le mot de la fin, puis l'île seule, saison au choix, prête à photographier.
+  #fin() {
+    const f = (this.generique = el(`<dialog class="menu fin" aria-labelledby="titre-f"><h2 id="titre-f">L'île est réveillée</h2>
+      <p>Les quatre saisons sont revenues, et l'aurore danse au-dessus d'elles. Merci d'avoir joué.</p>
+      <p class="bilan"></p>
+      <button type="button" class="fort">Contempler l'île</button>
+      <button type="button">Continuer à planter</button>
+      <p class="studio">Un jeu de papier découpé par <b>3DNX Studio</b>, réalisé avec three.js</p></dialog>`));
+    document.body.append(f);
+    const [voir, rester] = f.querySelectorAll('button');
+    voir.onclick = () => { f.close(); this.contempler(true); };
+    rester.onclick = () => f.close();
+    const c = (this.contemplation = el(`<div class="contemplation" hidden role="toolbar" aria-label="Contempler l'île">
+      ${G.SAISONS.map((s, i) => `<button type="button" style="--c:${FANIONS[i]}">${s.nom}</button>`).join('')}
+      <button type="button" class="photo">Prendre une photo</button><button type="button" class="sortir">Retour</button></div>`));
+    document.body.append(c);
+    [...c.querySelectorAll('button')].forEach((b, i) => {
+      b.onclick = () => { if (i < 4) this.a.habiller(i); else if (i === 4) this.a.photo(); else this.contempler(false); };
+    });
+    addEventListener('keydown', (e) => { if (e.key === 'Escape' && !c.hidden) this.contempler(false); });
+  }
+  finir(s) {
+    const mots = (n, mot) => `${n.toLocaleString('fr-FR')} ${mot}${n > 1 ? 's' : ''}`;
+    this.generique.querySelector('.bilan').textContent =
+      `Ta partie : ${mots(Math.max(1, Math.round(s.temps / 60)), 'minute')}, ${mots(s.touches, 'caresse')} à l'île et ${mots(s.possede.reduce((a, b) => a + b), 'élément')} ramenés à la vie.`;
+    this.generique.showModal();
+  }
+  contempler(oui) {
+    this.cacher(oui);
+    this.contemplation.hidden = !oui;
+    this.a.contempler(oui);
+    (oui ? this.contemplation : this.repos).querySelector('button')?.focus();
   }
 
   raconter() {

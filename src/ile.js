@@ -1,15 +1,15 @@
 // L'île : feuilles empilées, d'abord en carton gris, puis colorées là où la vie pousse.
 import * as T from 'three';
 import { NIVEAUX, PLACES, MARCHE, RUISSEAU, rayon, sol, alea } from './terrain.js';
-import { decoupe, coller, poser, matiere, temps, Feuillage } from './papier.js';
+import { decoupe, coller, poser, matiere, temps, climat, SAISONNER, Feuillage } from './papier.js';
 import { VARIANTES, rameau } from './modeles.js';
 
 const TEINTES = ['#0c8f86', '#17a58d', '#45bb84', '#8fcf6c', '#cfe05a', '#f7e76a', '#fff3a0', '#fff9cf', '#ffffff', '#ffffff'];
 const ROCHE = ['#1c4f9c', '#20418a', '#2b3479', '#3a2a6b', '#4c2360', '#631f58', '#7c1f50', '#96244a'];
 const TOUR = 3.8, PX = 512;
 const pix = (v) => ((v + TOUR) / (2 * TOUR)) * PX;
-const RAYON_VIE = { mousse: 0.62, fleurs: 0.55, buissons: 0.8, arbres: 1.05 };
-const OMBRE_PIED = { mousse: 0.17, fleurs: 0.13, buissons: 0.36, arbres: 0.42 };
+const RAYON_VIE = { mousse: 0.62, fleurs: 0.55, buissons: 0.8, arbres: 1.05, ruisseau: 0.5 };
+const OMBRE_PIED = { mousse: 0.17, fleurs: 0.13, buissons: 0.36, arbres: 0.42, ruisseau: 0.14 };
 
 const toile = () => {
   const c = document.createElement('canvas');
@@ -30,6 +30,7 @@ export class Ile extends T.Group {
     this.pousses = [];
     this.taches = [];
     this.eau = { value: 0 };
+    this.largeur = { value: 0.24 };
     this.plein = { value: 0 };
     this.add(this.#papiers());
     this.add((this.ruisseau = this.#ruisseau()));
@@ -78,14 +79,14 @@ export class Ile extends T.Group {
         [Math.cos(a) * r, -0.05, Math.sin(a) * r], [Math.PI, Math.PI / 2 - a + (g() - 0.5), 0]));
     }
     const m = matiere();
-    const u = { uMasque: { value: this.tMasque }, uFixe: { value: this.#ombresFixes() }, uPlein: this.plein };
+    const u = { uMasque: { value: this.tMasque }, uFixe: { value: this.#ombresFixes() }, uPlein: this.plein, uAut: climat.aut, uNeige: climat.neige };
     m.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, u);
       s.vertexShader = s.vertexShader
         .replace('#include <common>', '#include <common>\nvarying vec3 vIle; varying float vHaut;')
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nvIle=position; vHaut=step(.5,normal.y);');
       s.fragmentShader = s.fragmentShader
-        .replace('#include <common>', '#include <common>\nvarying vec3 vIle; varying float vHaut; uniform sampler2D uMasque,uFixe; uniform float uPlein;')
+        .replace('#include <common>', '#include <common>\nvarying vec3 vIle; varying float vHaut; uniform sampler2D uMasque,uFixe; uniform float uPlein;\n' + SAISONNER)
         .replace('#include <color_fragment>', `#include <color_fragment>
           vec2 im=(vIle.xz+${TOUR.toFixed(1)})/${(TOUR * 2).toFixed(1)};
           vec4 mq=texture2D(uMasque,im); float ax=texture2D(uFixe,im).r;
@@ -103,6 +104,7 @@ export class Ile extends T.Group {
           float onde=abs(hh-.5-.3*sin(atan(vIle.z,vIle.x)*150.*length(vIle.xz)/3.));
           carton=mix(carton,carton*vec3(.52,.47,.55),cote*smoothstep(.10,.2,onde)*step(.12,hh)*step(hh,.88));
           float vivant=smoothstep(.30,.33,r), lisere=smoothstep(.22,.24,r)-vivant;
+          diffuseColor.rgb=saisonner(diffuseColor.rgb,fibre*1.4+(motif-.5)*.12,mix(.12,.82,vHaut)*step(-.12,vIle.y));
           diffuseColor.rgb=mix(carton,diffuseColor.rgb,vivant);
           diffuseColor.rgb=mix(diffuseColor.rgb,vec3(1.,.97,.88),max(lisere,0.)*vHaut);
           float terre=step(-.12,vIle.y)*vHaut;
@@ -148,12 +150,12 @@ export class Ile extends T.Group {
     const m = matiere({ vertexColors: false, side: T.DoubleSide, color: '#2f7fe0' });
     m.defines = { ...m.defines, USE_UV: '' };
     m.onBeforeCompile = (s) => {
-      Object.assign(s.uniforms, { uEau: this.eau, uTemps: temps, uLong: { value: long } });
+      Object.assign(s.uniforms, { uEau: this.eau, uLarg: this.largeur, uTemps: temps, uLong: { value: long } });
       s.fragmentShader = s.fragmentShader
-        .replace('#include <common>', '#include <common>\nuniform float uEau,uTemps,uLong;')
+        .replace('#include <common>', '#include <common>\nuniform float uEau,uTemps,uLong,uLarg;')
         // Bandelettes de papier qui glissent dans le lit : le bout de l'eau est coupé net.
         .replace('#include <color_fragment>', `#include <color_fragment>
-          float l=vUv.y, bout=uEau*(uLong+.3)+abs(fract(vUv.x*3.)-.5)*.16; if(l>bout)discard;
+          float l=vUv.y, bout=uEau*(uLong+.3)+abs(fract(vUv.x*3.)-.5)*.16; if(l>bout||abs(vUv.x-.5)>uLarg+.02*sin(l*9.))discard;
           float fin=smoothstep(uLong-.7,uLong,l); if(fin>0.&&abs(vUv.x-.5)>.5-fin*.32)discard;
           float a=step(abs(vUv.x-.70-.05*sin(l*3.)),.11)*step(fract(l*.55-uTemps*.45),.72);
           float b=step(abs(vUv.x-.30-.05*sin(l*4.+1.)),.055)*step(fract(l*.8-uTemps*.62),.6);
@@ -202,6 +204,7 @@ export class Ile extends T.Group {
     this.nombre[id] = Math.min(n, l.length);
     // Une fois la mousse bien installée, elle gagne d'elle-même les derniers recoins.
     if (id === 'mousse') this.plein.value = Math.min(1, Math.max(0, n - 22) / 40) * 0.5;
+    if (id === 'ruisseau') this.largeur.value = 0.24 + 0.28 * Math.min(1, n / 10);
     if (!cible && anime) {
       cible = l[(Math.random() * l.length) | 0];
       this.pousses.push({ ...cible, t: 0.45, duree: 0.85 });
@@ -235,6 +238,7 @@ export class Ile extends T.Group {
     this.tMasque.needsUpdate = true;
     this.eau.value = this.plein.value = 0;
     this.ruisseau.visible = false;
+    this.largeur.value = 0.24;
   }
 
   avancer(dt) {
