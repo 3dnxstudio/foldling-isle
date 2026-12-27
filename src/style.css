@@ -62,7 +62,7 @@ button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:poin
 .feuille:before{content:'';position:absolute;inset:7px 7px 0;border:2px dashed #ffffff99;border-bottom:0;border-radius:66px 66px 0 0}
 .feuille img{width:82px;height:82px;display:block;margin:2px auto 0;filter:drop-shadow(0 3px 2px #3d123866)}
 .feuille b{display:block;font-weight:800;font-size:18px;line-height:1}
-.prix{display:inline-block;margin-top:4px;background:#fff;padding:5px 13px 3px;border-radius:3px;rotate:-1.5deg;font-variant-numeric:tabular-nums}
+.prix{display:inline-block;margin:4px -12px 0;background:#fff;padding:5px 10px 3px;border-radius:3px;rotate:-1.5deg;font-variant-numeric:tabular-nums}
 .carte:not(.pret) .prix{background:#ffffff80}
 .carte:not(.pret) img{filter:saturate(.45) opacity(.75)}
 .n{position:absolute;right:-6px;top:12px;width:46px;height:46px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(var(--vif) calc(var(--p)*360deg),#fff 0)}
@@ -166,4 +166,8 @@ button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:poin
 @media(max-height:520px) and (min-width:560px){
   .compteur em{display:none}
   .deux-rangs{gap:5px}.deux-rangs .prix{padding-inline:6px}.deux-rangs .prix .lueur{display:none}.deux-rangs .carte{width:calc((100vw - 200px - var(--hg) - var(--hd))/8 - 5px);max-width:92px}.deux-rangs .offre{width:166px;margin-left:0}
+}
+@media(max-width:420px){ /* « 38,8 Md » tient entre le bord et les fanions, et sur sa carte */
+  .compteur>div{min-width:0;padding-inline:12px}.compteur b{font-size:clamp(15px,calc(20px + (100vw - 360px)*.135),27px)}
+  .deux-rangs .prix{font-size:13px;padding-inline:4px}
 }

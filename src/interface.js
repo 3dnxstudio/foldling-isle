@@ -1,6 +1,6 @@
 // L'interface : étiquettes, languettes et fanions du même papier que le décor.
 import * as G from './game.js';
-import { T, langue, LANGUES, nombre, entier } from './langues.js';
+import { T, langue, LANGUES, nombre, enPrix, entier } from './langues.js';
 
 const el = (h) => { const t = document.createElement('template'); t.innerHTML = h.trim(); return t.content.firstChild; };
 const TEINTES = ['#8fcf6c', '#ffb7cb', '#ffb14a', '#45bb84', '#8fd0ff', '#ffd66b', '#c9b4ff', '#7de8c3'];
@@ -71,13 +71,13 @@ export class Interface {
       const cout = G.prix(s, i), nb = s.possede[i], pal = G.prochainPalier(nb);
       const avant = [0, ...G.PALIERS].filter((x) => x <= nb).at(-1);
       const plus = nombre(G.gainSuivant(s, i));
-      prix.textContent = nombre(cout);
+      prix.textContent = enPrix(cout);
       gain.textContent = `+${plus}${T.parSeconde}`;
       t.textContent = nb;
       n.style.setProperty('--p', pal ? (nb - avant) / (pal - avant) : 1);
       n.hidden = !nb;
       c.classList.toggle('pret', s.lumiere >= cout);
-      c.setAttribute('aria-label', T.carte(T.elements[G.ELEMENTS[i].id], nb, nombre(cout), plus, pal));
+      c.setAttribute('aria-label', T.carte(T.elements[G.ELEMENTS[i].id], nb, enPrix(cout), plus, pal));
     });
     const visibles = this.cartes.filter(({ c }) => !c.hidden).length;
     this.bas.classList.toggle('deux-rangs', visibles > 4);
@@ -88,7 +88,7 @@ export class Interface {
     this.repos.hidden = !s.fini;
     if (vu) {
       this.offre.querySelector('b').textContent = T.offre[G.SAISONS[s.saison].id];
-      this.offre.querySelector('i').textContent = T.surLumieres(nombre(Math.min(s.lumiere, cout)), nombre(cout));
+      this.offre.querySelector('i').textContent = T.surLumieres(s.lumiere >= cout ? enPrix(cout) : nombre(s.lumiere), enPrix(cout));
       this.offre.style.setProperty('--p', Math.min(1, s.lumiere / cout));
       this.offre.classList.toggle('pret', G.peutOffrir(s));
     }
@@ -114,7 +114,7 @@ export class Interface {
     if (this.bascule) return;
     const v = Math.min(o.valeur, o.but);
     b.style.setProperty('--p', v / o.but);
-    b.querySelector('i').textContent = T.sur(nombre(Math.floor(v)), nombre(o.but));
+    b.querySelector('i').textContent = T.sur(v >= o.but ? enPrix(o.but) : nombre(Math.floor(v)), enPrix(o.but));
     // Une flèche montre la bonne carte dès qu'elle est à portée, le temps d'apprendre.
     const cible = typeof o.ou === 'number' ? this.cartes[o.ou].c : o.ou === 'offre' ? this.offre : null;
     if (cible?.classList.contains('pret') && (o.but === 1 || o.ou === 'offre')) cible.classList.add('vise');

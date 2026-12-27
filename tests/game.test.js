@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as G from '../src/game.js';
-import { LANGUES, choisirLangue, nombre } from '../src/langues.js';
+import { LANGUES, choisirLangue, nombre, enPrix } from '../src/langues.js';
 
 // Joueur qui achète l'élément le plus vite remboursé, puis épargne pour l'offrande.
 function partie(touchesParSeconde) {
@@ -89,11 +89,28 @@ test('les nombres suivent la langue', () => {
   assert.equal(nombre(1.5), '1,5');
   assert.equal(nombre(128400), '128 k');
   assert.equal(nombre(18240), '18,2 k');
-  assert.equal(nombre(2.5e6), '2,5 M');
+  assert.equal(nombre(2.5e6), '2,50 M');
   choisirLangue('en');
   assert.equal(nombre(18240), '18.2K');
   assert.equal(nombre(1234), '1,234');
   choisirLangue('fr');
+});
+
+test("un prix affiché comme atteint l'est vraiment", () => {
+  const s = { ...G.nouvellePartie(), saison: 3, possede: [25, 25, 25, 25, 25, 25, 25, 24] };
+  const aurore = G.prix(s, 7); // 1 369 133 304 : le cas remonté par un joueur, 1,3 Md en poche
+  assert.equal(nombre(1.31e9), '1,31 Md');
+  assert.equal(enPrix(aurore), '1,37 Md');
+  assert.equal(enPrix(999950), '1,00 M');
+  assert.equal(enPrix(2.3e6), '2,30 M');
+  const unites = { k: 1e3, M: 1e6, Md: 1e9, T: 1e12 };
+  const lire = (t) => { const [, x, u] = t.match(/^([\d\s,]+?)\s*(k|Md|M|T)?$/); return Number(x.replace(/\s/g, '').replace(',', '.')) * (unites[u] ?? 1); };
+  for (let i = 0; i < 8; i++) for (let n = 0; n < 60; n++) {
+    s.possede[i] = n;
+    const prix = G.prix(s, i);
+    assert.ok(lire(enPrix(prix)) >= prix * (1 - 1e-12), enPrix(prix));
+    assert.ok(lire(nombre(prix - 1)) < lire(enPrix(prix)), `${prix} : une lumière manquante doit se voir`);
+  }
 });
 
 test('les objectifs se suivent et passent à la saison suivante', () => {
