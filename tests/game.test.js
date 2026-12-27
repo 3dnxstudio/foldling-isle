@@ -62,6 +62,22 @@ test("l'absence est plafonnée et une horloge reculée ne coûte rien", () => {
   assert.equal(G.retour(s, 1e9), G.production(s) * G.ABSENCE_MAX);
 });
 
+test("l'absence compte dans le temps de partie, plafonnée, jusqu'au final", () => {
+  const s = { ...G.nouvellePartie(), possede: [10, 0, 0, 0, 0, 0, 0, 0], temps: 60 };
+  G.retour(s, -500);
+  assert.equal(s.temps, 60);
+  G.retour(s, 600);
+  assert.equal(s.temps, 660);
+  G.retour(s, 1e9);
+  assert.equal(s.temps, 660 + G.ABSENCE_MAX);
+  s.fini = true;
+  G.retour(s, 600);
+  assert.equal(s.temps, 660 + G.ABSENCE_MAX);
+  const vide = G.nouvellePartie(); // rien de planté : la partie n'a pas vraiment commencé
+  G.retour(vide, 600);
+  assert.equal(vide.temps, 0);
+});
+
 test('une sauvegarde abîmée est refusée ou nettoyée', () => {
   assert.equal(G.valider(null), null);
   assert.equal(G.valider({ v: 9 }), null);

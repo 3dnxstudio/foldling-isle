@@ -86,6 +86,7 @@ export function retour(s, secondes) {
   const t = Math.min(Math.max(0, secondes), ABSENCE_MAX);
   const gain = production(s) * t;
   s.lumiere += gain;
+  if (!s.fini && gain > 0) s.temps += t; // l'île a travaillé pendant ce temps : il compte dans le bilan
   return gain;
 }
 
